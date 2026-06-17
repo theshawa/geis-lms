@@ -132,7 +132,7 @@ export const courseSchemaType = defineType({
       title: "Sections",
       type: "array",
       group: "content",
-      description: "Course content organised into sections. Each section can contain tutorials, videos, links, and quizzes.",
+      description: "Course content organised into sections. Each section can contain tutorials, videos, and links.",
       of: [
         defineArrayMember({
           type: "object",
@@ -299,39 +299,6 @@ export const courseSchemaType = defineType({
                       title: "Description",
                       type: "string",
                       description: "Brief note on what this link contains.",
-                    }),
-                    defineField({
-                      name: "isHidden",
-                      title: "Hide this material",
-                      type: "boolean",
-                      description: "When enabled, this material is not visible to students.",
-                      initialValue: false,
-                    }),
-                  ],
-                }),
-
-                // ── Quiz ──────────────────────────────────────
-                defineArrayMember({
-                  type: "object",
-                  name: "quizMaterial",
-                  title: "Quiz",
-                  preview: {
-                    select: { title: "quiz.title", isHidden: "isHidden" },
-                    prepare({ title, isHidden }: { title?: string; isHidden?: boolean }) {
-                      return {
-                        title: title || "Untitled quiz",
-                        subtitle: ["Quiz", isHidden ? "Hidden" : null].filter(Boolean).join(" · "),
-                      }
-                    },
-                  },
-                  fields: [
-                    defineField({
-                      name: "quiz",
-                      title: "Quiz",
-                      type: "reference",
-                      to: [{ type: "quiz" }],
-                      description: "Select an existing quiz to include as a course material.",
-                      validation: (Rule) => Rule.required(),
                     }),
                     defineField({
                       name: "isHidden",
