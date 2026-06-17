@@ -3,17 +3,6 @@ import { defineArrayMember, defineField, defineType } from "sanity"
 import { imageField } from "../common/image-field"
 import { richTextField } from "../common/rich-text-field"
 
-const CATEGORIES = [
-  { title: "Cambridge English", value: "cambridge-english" },
-  { title: "Spoken English", value: "spoken-english" },
-  { title: "Grade 6 English", value: "grade-6" },
-  { title: "Grade 7 English", value: "grade-7" },
-  { title: "Grade 8 English", value: "grade-8" },
-  { title: "Grade 9 English", value: "grade-9" },
-  { title: "Grade 10 English", value: "grade-10" },
-  { title: "Grade 11 English", value: "grade-11" },
-]
-
 export const courseSchemaType = defineType({
   name: "course",
   title: "Course",
@@ -30,20 +19,14 @@ export const courseSchemaType = defineType({
     select: {
       title: "title",
       media: "poster",
-      category: "category",
+      courseTypeName: "courseType.title",
       isPublished: "isPublished",
     },
-    prepare({ title, media, category, isPublished }: {
-      title?: string
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      media?: any
-      category?: string
-      isPublished?: boolean
-    }) {
-      const cat = CATEGORIES.find((c) => c.value === category)?.title
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    prepare({ title, media, courseTypeName, isPublished }: { title?: string; media?: any; courseTypeName?: string; isPublished?: boolean }) {
       return {
         title: title || "Untitled Course",
-        subtitle: [cat, isPublished ? "Published" : "Draft"].filter(Boolean).join(" · "),
+        subtitle: [courseTypeName, isPublished ? "Published" : "Draft"].filter(Boolean).join(" · "),
         media,
       }
     },
@@ -68,12 +51,12 @@ export const courseSchemaType = defineType({
       validation: (Rule) => Rule.required(),
     }),
     defineField({
-      name: "category",
-      title: "Category",
-      type: "string",
+      name: "courseType",
+      title: "Course Type",
+      type: "reference",
+      to: [{ type: "courseType" }],
       group: "overview",
-      description: "The subject category this course belongs to.",
-      options: { list: CATEGORIES },
+      description: "The category this course belongs to.",
       validation: (Rule) => Rule.required(),
     }),
     {
@@ -107,25 +90,10 @@ export const courseSchemaType = defineType({
     defineField({
       name: "instructor",
       title: "Instructor",
-      type: "object",
+      type: "reference",
+      to: [{ type: "instructor" }],
       group: "instructor",
-      fields: [
-        defineField({
-          name: "name",
-          title: "Name",
-          type: "string",
-          description: "Instructor's display name shown on the course page.",
-          validation: (Rule) => Rule.required(),
-        }),
-        {
-          ...richTextField({ name: "bio", title: "Bio" }),
-          description: "Short biography shown alongside the instructor name.",
-        },
-        {
-          ...imageField({ name: "photo", title: "Photo" }),
-          description: "Profile photo. Recommended: square, at least 200×200 px.",
-        },
-      ],
+      description: "The instructor who teaches this course.",
     }),
 
     // ── Modules ───────────────────────────────────────────────

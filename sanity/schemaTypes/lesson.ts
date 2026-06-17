@@ -6,6 +6,10 @@ export const lessonSchemaType = defineType({
   name: "lesson",
   title: "Lesson",
   type: "document",
+  groups: [
+    { name: "details", title: "Details", default: true },
+    { name: "materials", title: "Materials" },
+  ],
   preview: {
     select: { title: "title", materials: "materials" },
     prepare({ title, materials }: { title?: string; materials?: unknown[] }) {
@@ -21,17 +25,20 @@ export const lessonSchemaType = defineType({
       name: "title",
       title: "Title",
       type: "string",
+      group: "details",
       description: "Lesson title shown to students.",
       validation: (Rule) => Rule.required(),
     }),
     {
       ...richTextField({ name: "description", title: "Description" }),
+      group: "details",
       description: "Lesson overview or introduction shown before the materials.",
     },
     defineField({
       name: "isPublished",
       title: "Published",
       type: "boolean",
+      group: "details",
       description: "When enabled, this lesson is visible to enrolled students.",
       initialValue: false,
     }),
@@ -39,6 +46,7 @@ export const lessonSchemaType = defineType({
     // ── Materials ─────────────────────────────────────────────
     defineField({
       name: "materials",
+      group: "materials",
       title: "Learning Materials",
       type: "array",
       description: "Videos, PDFs, and worksheets that make up this lesson. Drag to reorder.",
