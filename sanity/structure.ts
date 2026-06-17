@@ -112,5 +112,5 @@ export const structure: StructureResolver = (S) =>
       S.divider(),
 
       // ── Course Categories ─────────────────────────────────────
-      S.documentTypeListItem("courseType").title("Course Categories"),
+      S.documentTypeListItem("courseCategory").title("Course Categories"),
     ])

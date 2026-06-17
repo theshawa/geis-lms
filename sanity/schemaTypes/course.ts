@@ -19,7 +19,7 @@ export const courseSchemaType = defineType({
     select: {
       title: "title",
       media: "poster",
-      courseTypeName: "courseType.title",
+      courseTypeName: "courseCategory.title",
       isPublished: "isPublished",
     },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -51,10 +51,10 @@ export const courseSchemaType = defineType({
       validation: (Rule) => Rule.required(),
     }),
     defineField({
-      name: "courseType",
-      title: "Course Type",
+      name: "courseCategory",
+      title: "Course Category",
       type: "reference",
-      to: [{ type: "courseType" }],
+      to: [{ type: "courseCategory" }],
       group: "overview",
       description: "The category this course belongs to.",
       validation: (Rule) => Rule.required(),

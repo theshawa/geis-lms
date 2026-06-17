@@ -2,14 +2,14 @@ import { defineField, defineType } from "sanity"
 
 import { richTextField } from "../common/rich-text-field"
 
-export const courseTypeSchemaType = defineType({
-  name: "courseType",
-  title: "Course Type",
+export const courseCategorySchemaType = defineType({
+  name: "courseCategory",
+  title: "Course Category",
   type: "document",
   preview: {
     select: { title: "title" },
     prepare({ title }: { title?: string }) {
-      return { title: title || "Untitled Course Type" }
+      return { title: title || "Untitled Course Category" }
     },
   },
   fields: [
