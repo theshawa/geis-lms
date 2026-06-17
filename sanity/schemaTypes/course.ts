@@ -8,12 +8,13 @@ export const courseSchemaType = defineType({
   title: "Course",
   type: "document",
   groups: [
-    { name: "overview", title: "Overview", default: true },
-    { name: "instructor", title: "Instructor" },
-    { name: "modules", title: "Modules" },
-    { name: "pricing", title: "Pricing" },
-    { name: "syllabus", title: "Syllabus" },
-    { name: "meta", title: "SEO & Meta" },
+    { name: "overview",    title: "Overview",    default: true },
+    { name: "instructor",  title: "Instructor"               },
+    { name: "modules",     title: "Modules"                  },
+    { name: "enrollment",  title: "Enrollment"               },
+    { name: "pricing",     title: "Pricing"                  },
+    { name: "syllabus",    title: "Syllabus"                 },
+    { name: "meta",        title: "SEO & Meta"               },
   ],
   preview: {
     select: {
@@ -81,9 +82,21 @@ export const courseSchemaType = defineType({
       name: "enrollmentOpen",
       title: "Enrollment Open",
       type: "boolean",
-      group: "overview",
+      group: "enrollment",
       description: "When enabled, students can enroll in this course.",
       initialValue: true,
+    }),
+    defineField({
+      name: "enrollmentPeriod",
+      title: "Enrollment Period (months)",
+      type: "number",
+      group: "enrollment",
+      description: "Number of months a student has access after enrolling. Must be a positive whole number.",
+      validation: (Rule) =>
+        Rule.required()
+          .integer()
+          .min(1)
+          .error("Enrollment period must be a positive whole number of months."),
     }),
 
     // ── Instructor ────────────────────────────────────────────

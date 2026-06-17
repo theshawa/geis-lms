@@ -1,6 +1,8 @@
 import {
+  AddIcon,
   CheckmarkCircleIcon,
   CloseCircleIcon,
+  CreditCardIcon,
   EllipsisVerticalIcon,
   EyeOpenIcon,
   SearchIcon,
@@ -31,23 +33,53 @@ import {
 } from "@sanity/ui"
 import { useMemo, useState } from "react"
 
-import { COURSES, STUDENTS, type EnrollmentStatus, type Student, type StudentStatus } from "./data"
+import {
+  COURSES,
+  COURSE_FEE,
+  STUDENTS,
+  type Enrollment,
+  type EnrollmentStatus,
+  type PaymentMethod,
+  type Student,
+  type StudentStatus,
+} from "./data"
 
 // ── Constants ──────────────────────────────────────────────────────────────
 
-const PAGE_SIZE = 10
-const COL_TEMPLATE = "28px 2fr 1.4fr 2fr 1fr 0.8fr 40px"
+const PAGE_SIZE         = 10
+const ENROLL_PAGE_SIZE  = 4
+const COL_TEMPLATE      = "28px 2fr 1.4fr 2fr 1fr 0.8fr 40px"
 
 const STATUS_TONE: Record<StudentStatus, "positive" | "default"> = {
-  active: "positive",
+  active:   "positive",
   inactive: "default",
 }
 
-const ENROLLMENT_TONE: Record<EnrollmentStatus, "positive" | "caution" | "primary"> = {
-  approved:  "positive",
-  pending:   "caution",
-  completed: "primary",
+const ENROLLMENT_TONE: Record<EnrollmentStatus, "positive" | "caution"> = {
+  active:  "positive",
+  expired: "caution",
 }
+
+const BADGE_STYLE: React.CSSProperties = {
+  display:      "inline-block",
+  width:        "max-content",
+  maxWidth:     "100%",
+  overflow:     "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace:   "nowrap",
+}
+
+const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
+  cash:          "Cash",
+  bank_transfer: "Bank Transfer",
+  online:        "Online",
+}
+
+const PAYMENT_METHOD_OPTIONS: { value: PaymentMethod; label: string }[] = [
+  { value: "cash",          label: "Cash" },
+  { value: "bank_transfer", label: "Bank Transfer" },
+  { value: "online",        label: "Online" },
+]
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -56,64 +88,112 @@ function cap(s: string) {
 }
 
 function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en-LK", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  })
+  return new Date(iso).toLocaleDateString("en-LK", { day: "numeric", month: "short", year: "numeric" })
+}
+
+function todayISO() {
+  return new Date().toISOString().split("T")[0]
 }
 
 function RowDivider() {
   return <Box style={{ borderTop: "1px solid var(--card-border-color)" }} />
 }
 
-// ── Course badges (compact for table) ─────────────────────────────────────
+// ── Payment details dialog ─────────────────────────────────────────────────
+// Opened as a sibling dialog at the top level — never nested inside another dialog.
 
-function CoursesBadges({ student }: { student: Student }) {
-  const courses = student.enrollments.map((e) => e.course)
-  const [first, ...rest] = courses
-  if (!first) return <Text size={1} muted>—</Text>
+function PaymentDetailsDialog({
+  enrollment,
+  onClose,
+}: {
+  enrollment: Enrollment
+  onClose: () => void
+}) {
+  const { payment } = enrollment
   return (
-    <Flex gap={1} wrap="nowrap" align="center">
-      <Badge fontSize={0} padding={2} radius={2} tone="primary" mode="outline">
-        {first}
-      </Badge>
-      {rest.length > 0 && (
-        <Text size={0} muted>+{rest.length}</Text>
-      )}
-    </Flex>
+    <Dialog
+      id="payment-details-dialog"
+      header="Payment Details"
+      onClose={onClose}
+      width={0}
+      animate
+      footer={
+        <Box padding={3}>
+          <Flex justify="flex-end">
+            <Button mode="default" text="Close" fontSize={1} padding={3} onClick={onClose} />
+          </Flex>
+        </Box>
+      }
+    >
+      <Box padding={4}>
+        <Stack space={4}>
+          <Stack space={2}>
+            <Label size={0} muted>Course</Label>
+            <Text size={1} weight="semibold">{enrollment.course}</Text>
+          </Stack>
+          <Grid columns={2} gap={4}>
+            <Stack space={2}>
+              <Label size={0} muted>Amount</Label>
+              <Text size={2} weight="semibold">LKR {payment.amount.toLocaleString()}</Text>
+            </Stack>
+            <Stack space={2}>
+              <Label size={0} muted>Status</Label>
+              <Badge tone="positive" fontSize={0} padding={2} radius={2} style={BADGE_STYLE}>Paid</Badge>
+            </Stack>
+            <Stack space={2}>
+              <Label size={0} muted>Method</Label>
+              <Text size={1}>{PAYMENT_METHOD_LABEL[payment.method]}</Text>
+            </Stack>
+            <Stack space={2}>
+              <Label size={0} muted>Date Paid</Label>
+              <Text size={1}>{formatDate(payment.paidDate)}</Text>
+            </Stack>
+          </Grid>
+        </Stack>
+      </Box>
+    </Dialog>
   )
 }
 
-// ── Student details dialog ─────────────────────────────────────────────────
+// ── Student details dialog (with inline enrollment table) ──────────────────
 
-interface DetailsDialogProps {
+function DetailsDialog({
+  student,
+  onClose,
+  onToggleStatus,
+  onRequestDelete,
+  onViewPayment,
+  onCreateEnrollment,
+}: {
   student: Student
   onClose: () => void
   onToggleStatus: (student: Student) => void
   onRequestDelete: (student: Student) => void
-}
+  onViewPayment: (enrollment: Enrollment) => void
+  onCreateEnrollment: () => void
+}) {
+  const [enrollPage, setEnrollPage] = useState(0)
+  const totalEnrollPages = Math.max(1, Math.ceil(student.enrollments.length / ENROLL_PAGE_SIZE))
+  const safeEnrollPage   = Math.min(enrollPage, totalEnrollPages - 1)
+  const pagedEnrollments = student.enrollments.slice(
+    safeEnrollPage * ENROLL_PAGE_SIZE,
+    (safeEnrollPage + 1) * ENROLL_PAGE_SIZE,
+  )
 
-function DetailsDialog({ student, onClose, onToggleStatus, onRequestDelete }: DetailsDialogProps) {
   return (
     <Dialog
       id="student-details-dialog"
-      header={student.name}
+      header="Student Details"
       onClose={onClose}
-      onClickOutside={onClose}
-      width={1}
+      width={2}
       animate
       footer={
         <Box padding={3}>
           <Flex gap={2} justify="flex-end" align="center">
             {student.status === "inactive" && (
               <Button
-                mode="ghost"
-                tone="critical"
-                icon={TrashIcon}
-                text="Delete"
-                fontSize={1}
-                padding={3}
+                mode="ghost" tone="critical" icon={TrashIcon} text="Delete Student"
+                fontSize={1} padding={3}
                 onClick={() => { onClose(); onRequestDelete(student) }}
               />
             )}
@@ -122,114 +202,258 @@ function DetailsDialog({ student, onClose, onToggleStatus, onRequestDelete }: De
               icon={student.status === "active" ? CloseCircleIcon : CheckmarkCircleIcon}
               tone={student.status === "active" ? "caution" : "positive"}
               text={student.status === "active" ? "Make Inactive" : "Make Active"}
-              fontSize={1}
-              padding={3}
+              fontSize={1} padding={3}
               onClick={() => onToggleStatus(student)}
             />
-            <Button
-              mode="default"
-              text="Close"
-              fontSize={1}
-              padding={3}
-              onClick={onClose}
-            />
+            <Button mode="default" text="Close" fontSize={1} padding={3} onClick={onClose} />
           </Flex>
         </Box>
       }
     >
       <Box padding={4}>
         <Stack space={5}>
-          {/* Profile header */}
+          {/* Profile */}
           <Flex gap={4} align="center">
             <Avatar size={2} initials={student.initials} />
             <Stack space={2}>
               <Heading size={2}>{student.name}</Heading>
-              <Flex gap={2} align="center">
-                <Badge
-                  tone={STATUS_TONE[student.status]}
-                  fontSize={0}
-                  padding={2}
-                  radius={2}
-                >
-                  {cap(student.status)}
-                </Badge>
-              </Flex>
+              <Badge tone={STATUS_TONE[student.status]} fontSize={0} padding={2} radius={2} style={BADGE_STYLE}>
+                {cap(student.status)}
+              </Badge>
             </Stack>
           </Flex>
 
-          {/* Info grid */}
+          {/* Info */}
           <Grid columns={2} gap={4}>
             <Stack space={2}>
               <Label size={0} muted>Phone</Label>
-              <Text size={1} style={{ fontVariantNumeric: "tabular-nums" }}>
-                {student.phone}
-              </Text>
+              <Text size={1} style={{ fontVariantNumeric: "tabular-nums" }}>{student.phone}</Text>
             </Stack>
             <Stack space={2}>
               <Label size={0} muted>Joined</Label>
               <Text size={1}>{formatDate(student.joinDate)}</Text>
             </Stack>
-            <Stack space={2}>
-              <Label size={0} muted>Total Enrollments</Label>
-              <Text size={1}>{student.enrollments.length}</Text>
-            </Stack>
           </Grid>
 
           <RowDivider />
 
-          {/* Enrollments */}
-          <Stack space={3}>
-            <Heading size={0}>Enrollments</Heading>
+          {/* Enrollments section */}
+          <Flex align="center" justify="space-between">
+            <Heading size={0}>
+              Enrollments ({student.enrollments.length})
+            </Heading>
+            <Button
+              mode="ghost" icon={AddIcon} tone="primary"
+              text="Add Enrollment" fontSize={1} padding={2}
+              onClick={onCreateEnrollment}
+            />
+          </Flex>
 
-            {student.enrollments.length === 0 ? (
-              <Text size={1} muted>No enrollments yet.</Text>
-            ) : (
+          {student.enrollments.length === 0 ? (
+            <Text size={1} muted>No enrollments yet.</Text>
+          ) : (
+            <Stack space={3}>
               <Card radius={2} overflow="hidden" border>
-                {/* Header */}
-                <Box
-                  padding={3}
-                  style={{ background: "var(--card-muted-bg-color)" }}
-                >
-                  <Grid style={{ gridTemplateColumns: "2fr 1.2fr 1fr" }}>
+                {/* Table header */}
+                <Box padding={3} style={{ background: "var(--card-muted-bg-color)" }}>
+                  <Grid style={{ gridTemplateColumns: "1fr 110px 80px 120px 40px", gap: "12px" }}>
                     <Label size={0} muted>Course</Label>
                     <Label size={0} muted>Enrolled</Label>
                     <Label size={0} muted>Status</Label>
+                    <Label size={0} muted>Amount</Label>
+                    <Box />
                   </Grid>
                 </Box>
-
                 <RowDivider />
 
-                {student.enrollments.map((enrollment, i) => (
-                  <Box key={enrollment.course}>
+                {pagedEnrollments.map((e, i) => (
+                  <Box key={e.course}>
                     <Box padding={3}>
-                      <Grid
-                        style={{
-                          gridTemplateColumns: "2fr 1.2fr 1fr",
-                          alignItems: "center",
-                        }}
-                      >
-                        <Text size={1} weight="medium">
-                          {enrollment.course}
-                        </Text>
-                        <Text size={1} muted>
-                          {formatDate(enrollment.enrolledDate)}
-                        </Text>
+                      <Grid style={{ gridTemplateColumns: "1fr 110px 80px 120px 40px", alignItems: "center", gap: "12px" }}>
+                        <Text size={1} weight="medium">{e.course}</Text>
+                        <Text size={1} muted>{formatDate(e.enrolledDate)}</Text>
                         <Badge
-                          tone={ENROLLMENT_TONE[enrollment.status]}
-                          fontSize={0}
-                          padding={2}
-                          radius={2}
-                          style={{ display: "inline-block" }}
+                          tone={ENROLLMENT_TONE[e.status]}
+                          fontSize={0} padding={2} radius={2}
+                          style={BADGE_STYLE}
                         >
-                          {cap(enrollment.status)}
+                          {cap(e.status)}
                         </Badge>
+                        <Text size={1}>LKR {e.payment.amount.toLocaleString()}</Text>
+                        <Flex justify="flex-end">
+                          <Button
+                            mode="bleed" icon={CreditCardIcon} padding={2} fontSize={1}
+                            title="Payment details"
+                            onClick={() => onViewPayment(e)}
+                          />
+                        </Flex>
                       </Grid>
                     </Box>
-                    {i < student.enrollments.length - 1 && <RowDivider />}
+                    {i < pagedEnrollments.length - 1 && <RowDivider />}
                   </Box>
                 ))}
               </Card>
-            )}
+
+              {/* Enrollment pagination */}
+              {student.enrollments.length > ENROLL_PAGE_SIZE && (
+                <Flex align="center" justify="space-between">
+                  <Text size={0} muted>
+                    {safeEnrollPage * ENROLL_PAGE_SIZE + 1}–{Math.min((safeEnrollPage + 1) * ENROLL_PAGE_SIZE, student.enrollments.length)} of {student.enrollments.length}
+                  </Text>
+                  <Flex gap={2}>
+                    <Button
+                      mode="ghost" text="Prev" fontSize={1} padding={2}
+                      disabled={safeEnrollPage === 0}
+                      onClick={() => setEnrollPage((p) => Math.max(0, p - 1))}
+                    />
+                    <Button
+                      mode="ghost" text="Next" fontSize={1} padding={2}
+                      disabled={safeEnrollPage >= totalEnrollPages - 1}
+                      onClick={() => setEnrollPage((p) => Math.min(totalEnrollPages - 1, p + 1))}
+                    />
+                  </Flex>
+                </Flex>
+              )}
+            </Stack>
+          )}
+        </Stack>
+      </Box>
+    </Dialog>
+  )
+}
+
+// ── Create enrollment dialog ───────────────────────────────────────────────
+
+function CreateEnrollmentDialog({
+  student,
+  onClose,
+  onSubmit,
+}: {
+  student: Student
+  onClose: () => void
+  onSubmit: (enrollment: Enrollment) => void
+}) {
+  const enrolledCourses  = new Set(student.enrollments.map((e) => e.course))
+  const availableCourses = COURSES.filter((c) => COURSE_FEE[c] > 0 && !enrolledCourses.has(c))
+
+  const [course, setCourse]     = useState(availableCourses[0] ?? "")
+  const [amount, setAmount]     = useState(String(COURSE_FEE[availableCourses[0] ?? ""] ?? 0))
+  const [method, setMethod]     = useState<PaymentMethod>("cash")
+  const [paidDate, setPaidDate] = useState(todayISO())
+  const [errors, setErrors]     = useState<Record<string, string>>({})
+
+  function handleCourseChange(c: string) {
+    setCourse(c)
+    setAmount(String(COURSE_FEE[c] ?? 0))
+    setErrors((p) => ({ ...p, course: "" }))
+  }
+
+  function handleSubmit() {
+    const e: Record<string, string> = {}
+    if (!course) e.course = "Please select a course."
+    const amt = Number(amount)
+    if (!amount || isNaN(amt) || amt <= 0) e.amount = "Enter a valid amount greater than zero."
+    if (!paidDate) e.paidDate = "Enter the payment date."
+    if (Object.keys(e).length > 0) { setErrors(e); return }
+    onSubmit({
+      course,
+      enrolledDate: todayISO(),
+      status: "active",
+      payment: { amount: amt, method, paidDate },
+    })
+  }
+
+  if (availableCourses.length === 0) {
+    return (
+      <Dialog
+        id="create-enrollment-dialog"
+        header="New Enrollment"
+        onClose={onClose}
+        width={0}
+        animate
+        footer={
+          <Box padding={3}>
+            <Flex justify="flex-end">
+              <Button mode="default" text="Close" fontSize={1} padding={3} onClick={onClose} />
+            </Flex>
+          </Box>
+        }
+      >
+        <Box padding={4}>
+          <Text size={1} muted>{student.name} is already enrolled in all available courses.</Text>
+        </Box>
+      </Dialog>
+    )
+  }
+
+  return (
+    <Dialog
+      id="create-enrollment-dialog"
+      header="New Enrollment"
+      onClose={onClose}
+      width={1}
+      animate
+      footer={
+        <Box padding={3}>
+          <Flex gap={2} justify="flex-end">
+            <Button mode="ghost" text="Cancel" fontSize={1} padding={3} onClick={onClose} />
+            <Button icon={AddIcon} tone="primary" text="Create Enrollment" fontSize={1} padding={3} onClick={handleSubmit} />
+          </Flex>
+        </Box>
+      }
+    >
+      <Box padding={4}>
+        <Stack space={4}>
+          <Stack space={1}>
+            <Text size={1} weight="semibold">{student.name}</Text>
+            <Text size={0} muted>{student.phone}</Text>
+          </Stack>
+
+          <RowDivider />
+
+          <Stack space={2}>
+            <Label size={0}>Course</Label>
+            <Select
+              value={course}
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleCourseChange(e.currentTarget.value)}
+            >
+              {availableCourses.map((c) => (
+                <option key={c} value={c}>{c} — LKR {COURSE_FEE[c].toLocaleString()}</option>
+              ))}
+            </Select>
+            {errors.course && <Text size={0} style={{ color: "var(--card-critical-fg-color)" }}>{errors.course}</Text>}
+          </Stack>
+
+          <Stack space={2}>
+            <Label size={0}>Amount (LKR)</Label>
+            <TextInput
+              type="number"
+              value={amount}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => { setAmount(e.currentTarget.value); setErrors((p) => ({ ...p, amount: "" })) }}
+            />
+            {errors.amount && <Text size={0} style={{ color: "var(--card-critical-fg-color)" }}>{errors.amount}</Text>}
+          </Stack>
+
+          <Stack space={2}>
+            <Label size={0}>Payment Method</Label>
+            <Select
+              value={method}
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setMethod(e.currentTarget.value as PaymentMethod)}
+            >
+              {PAYMENT_METHOD_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>{o.label}</option>
+              ))}
+            </Select>
+          </Stack>
+
+          <Stack space={2}>
+            <Label size={0}>Date Paid</Label>
+            <TextInput
+              type="date"
+              value={paidDate}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => { setPaidDate(e.currentTarget.value); setErrors((p) => ({ ...p, paidDate: "" })) }}
+            />
+            {errors.paidDate && <Text size={0} style={{ color: "var(--card-critical-fg-color)" }}>{errors.paidDate}</Text>}
           </Stack>
         </Stack>
       </Box>
@@ -239,46 +463,35 @@ function DetailsDialog({ student, onClose, onToggleStatus, onRequestDelete }: De
 
 // ── Delete confirmation dialog ─────────────────────────────────────────────
 
-interface DeleteDialogProps {
+function DeleteDialog({
+  student,
+  onClose,
+  onConfirm,
+}: {
   student: Student
   onClose: () => void
   onConfirm: () => void
-}
-
-function DeleteDialog({ student, onClose, onConfirm }: DeleteDialogProps) {
+}) {
   return (
     <Dialog
       id="student-delete-dialog"
       header="Delete Student"
       onClose={onClose}
-      onClickOutside={onClose}
       width={0}
       animate
       footer={
         <Box padding={3}>
           <Flex gap={2} justify="flex-end">
             <Button mode="ghost" text="Cancel" fontSize={1} padding={3} onClick={onClose} />
-            <Button
-              tone="critical"
-              icon={TrashIcon}
-              text="Delete"
-              fontSize={1}
-              padding={3}
-              onClick={onConfirm}
-            />
+            <Button tone="critical" icon={TrashIcon} text="Delete" fontSize={1} padding={3} onClick={onConfirm} />
           </Flex>
         </Box>
       }
     >
       <Box padding={4}>
         <Stack space={3}>
-          <Text size={1}>
-            Are you sure you want to delete{" "}
-            <strong>{student.name}</strong>? This action cannot be undone.
-          </Text>
-          <Text size={1} muted>
-            Only inactive students can be deleted.
-          </Text>
+          <Text size={1}>Are you sure you want to delete <strong>{student.name}</strong>? This action cannot be undone.</Text>
+          <Text size={1} muted>Only inactive students can be deleted.</Text>
         </Stack>
       </Box>
     </Dialog>
@@ -306,95 +519,69 @@ function TableHeader() {
   )
 }
 
+// ── Course badges ──────────────────────────────────────────────────────────
+
+function CoursesBadges({ student }: { student: Student }) {
+  const [first, ...rest] = student.enrollments.map((e) => e.course)
+  if (!first) return <Text size={1} muted>—</Text>
+  return (
+    <Flex gap={1} wrap="nowrap" align="center">
+      <Badge fontSize={0} padding={2} radius={2} tone="primary" mode="outline">{first}</Badge>
+      {rest.length > 0 && <Text size={0} muted>+{rest.length}</Text>}
+    </Flex>
+  )
+}
+
 // ── Student row ────────────────────────────────────────────────────────────
 
-interface StudentRowProps {
+function StudentRow({
+  student, index, onView, onToggleStatus, onRequestDelete, onCreateEnrollment,
+}: {
   student: Student
   index: number
   onView: (s: Student) => void
   onToggleStatus: (s: Student) => void
   onRequestDelete: (s: Student) => void
-}
-
-function StudentRow({ student, index, onView, onToggleStatus, onRequestDelete }: StudentRowProps) {
+  onCreateEnrollment: (s: Student) => void
+}) {
   return (
     <Box paddingY={3} paddingX={3}>
       <Grid style={{ gridTemplateColumns: COL_TEMPLATE, alignItems: "center", gap: "12px" }}>
-        {/* # */}
         <Text size={1} muted>{index + 1}</Text>
 
-        {/* Name */}
         <Flex align="center" gap={2}>
           <Avatar size={0} initials={student.initials} />
           <Text size={1} weight="medium">{student.name}</Text>
         </Flex>
 
-        {/* Phone */}
-        <Text size={1} muted style={{ fontVariantNumeric: "tabular-nums" }}>
-          {student.phone}
-        </Text>
+        <Text size={1} muted style={{ fontVariantNumeric: "tabular-nums" }}>{student.phone}</Text>
 
-        {/* Courses */}
         <CoursesBadges student={student} />
 
-        {/* Joined */}
         <Text size={1} muted>{formatDate(student.joinDate)}</Text>
 
-        {/* Status */}
-        <Badge
-          tone={STATUS_TONE[student.status]}
-          fontSize={0}
-          padding={2}
-          radius={2}
-          style={{ display: "inline-block" }}
-        >
+        <Badge tone={STATUS_TONE[student.status]} fontSize={0} padding={2} radius={2} style={BADGE_STYLE}>
           {cap(student.status)}
         </Badge>
 
-        {/* Actions */}
         <Flex justify="flex-end">
           <MenuButton
             id={`actions-${student.id}`}
-            button={
-              <Button
-                mode="bleed"
-                icon={EllipsisVerticalIcon}
-                padding={2}
-                fontSize={1}
-              />
-            }
+            button={<Button mode="bleed" icon={EllipsisVerticalIcon} padding={2} fontSize={1} />}
             menu={
               <Menu>
-                <MenuItem
-                  icon={EyeOpenIcon}
-                  text="View Details"
-                  onClick={() => onView(student)}
-                />
+                <MenuItem icon={EyeOpenIcon}  text="View Details"       onClick={() => onView(student)} />
+                <MenuItem icon={AddIcon}       text="Add Enrollment"     tone="primary"  onClick={() => onCreateEnrollment(student)} />
                 <MenuDivider />
                 {student.status === "active" ? (
-                  <MenuItem
-                    icon={CloseCircleIcon}
-                    text="Make Inactive"
-                    tone="caution"
-                    onClick={() => onToggleStatus(student)}
-                  />
+                  <MenuItem icon={CloseCircleIcon}    text="Make Inactive" tone="caution"  onClick={() => onToggleStatus(student)} />
                 ) : (
-                  <MenuItem
-                    icon={CheckmarkCircleIcon}
-                    text="Make Active"
-                    tone="positive"
-                    onClick={() => onToggleStatus(student)}
-                  />
+                  <MenuItem icon={CheckmarkCircleIcon} text="Make Active"  tone="positive" onClick={() => onToggleStatus(student)} />
                 )}
                 {student.status === "inactive" && (
                   <>
                     <MenuDivider />
-                    <MenuItem
-                      icon={TrashIcon}
-                      text="Delete Student"
-                      tone="critical"
-                      onClick={() => onRequestDelete(student)}
-                    />
+                    <MenuItem icon={TrashIcon} text="Delete Student" tone="critical" onClick={() => onRequestDelete(student)} />
                   </>
                 )}
               </Menu>
@@ -411,9 +598,7 @@ function StudentRow({ student, index, onView, onToggleStatus, onRequestDelete }:
 function EmptyState() {
   return (
     <Flex direction="column" align="center" justify="center" paddingY={6} gap={3}>
-      <Text size={4} style={{ opacity: 0.2 }}>
-        <UsersIcon />
-      </Text>
+      <Text size={4} style={{ opacity: 0.2 }}><UsersIcon /></Text>
       <Stack space={2} style={{ textAlign: "center" }}>
         <Text weight="semibold">No students found</Text>
         <Text size={1} muted>Try adjusting your search or filters.</Text>
@@ -425,31 +610,21 @@ function EmptyState() {
 // ── Pagination ─────────────────────────────────────────────────────────────
 
 function Pagination({
-  page,
-  totalPages,
-  totalItems,
-  onPrev,
-  onNext,
+  page, totalPages, totalItems, onPrev, onNext,
 }: {
-  page: number
-  totalPages: number
-  totalItems: number
-  onPrev: () => void
-  onNext: () => void
+  page: number; totalPages: number; totalItems: number; onPrev: () => void; onNext: () => void
 }) {
   const from = totalItems === 0 ? 0 : page * PAGE_SIZE + 1
   const to   = Math.min((page + 1) * PAGE_SIZE, totalItems)
   return (
     <Flex align="center" justify="space-between" wrap="wrap" gap={3}>
       <Text size={1} muted>
-        {totalItems === 0
-          ? "No results"
-          : `Showing ${from}–${to} of ${totalItems} student${totalItems !== 1 ? "s" : ""}`}
+        {totalItems === 0 ? "No results" : `Showing ${from}–${to} of ${totalItems} student${totalItems !== 1 ? "s" : ""}`}
       </Text>
       <Flex align="center" gap={2}>
-        <Button mode="ghost" text="Previous" disabled={page === 0} onClick={onPrev} fontSize={1} padding={2} />
+        <Button mode="ghost" text="Previous" disabled={page === 0}               onClick={onPrev} fontSize={1} padding={2} />
         <Text size={1} muted>Page {totalPages === 0 ? 0 : page + 1} of {totalPages}</Text>
-        <Button mode="ghost" text="Next" disabled={page >= totalPages - 1} onClick={onNext} fontSize={1} padding={2} />
+        <Button mode="ghost" text="Next"     disabled={page >= totalPages - 1}   onClick={onNext} fontSize={1} padding={2} />
       </Flex>
     </Flex>
   )
@@ -460,17 +635,21 @@ function Pagination({
 export function StudentsTool() {
   const toast = useToast()
 
-  const [students, setStudents] = useState(STUDENTS)
-  const [search, setSearch]               = useState("")
-  const [statusFilter, setStatusFilter]   = useState("all")
-  const [courseFilter, setCourseFilter]   = useState("all")
-  const [page, setPage]                   = useState(0)
-  const [detailsId, setDetailsId]         = useState<number | null>(null)
-  const [deleteId, setDeleteId]           = useState<number | null>(null)
+  const [students, setStudents]               = useState(STUDENTS)
+  const [search, setSearch]                   = useState("")
+  const [statusFilter, setStatusFilter]       = useState("all")
+  const [courseFilter, setCourseFilter]       = useState("all")
+  const [page, setPage]                       = useState(0)
 
-  // Derive dialog subjects from current students list (stays fresh after mutations)
-  const detailsStudent = detailsId !== null ? students.find((s) => s.id === detailsId) ?? null : null
-  const deleteStudent  = deleteId  !== null ? students.find((s) => s.id === deleteId)  ?? null : null
+  // All dialogs are siblings — never nested — so closing one never closes another.
+  const [detailsId, setDetailsId]             = useState<number | null>(null)
+  const [paymentEnrollment, setPaymentEnrollment] = useState<Enrollment | null>(null)
+  const [createEnrollmentId, setCreateEnrollmentId] = useState<number | null>(null)
+  const [deleteId, setDeleteId]               = useState<number | null>(null)
+
+  const detailsStudent          = detailsId             !== null ? students.find((s) => s.id === detailsId)             ?? null : null
+  const createEnrollmentStudent = createEnrollmentId    !== null ? students.find((s) => s.id === createEnrollmentId)    ?? null : null
+  const deleteStudent           = deleteId              !== null ? students.find((s) => s.id === deleteId)              ?? null : null
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -490,7 +669,7 @@ export function StudentsTool() {
 
   function handleToggleStatus(student: Student) {
     const newStatus: StudentStatus = student.status === "active" ? "inactive" : "active"
-    setStudents((prev) => prev.map((s) => (s.id === student.id ? { ...s, status: newStatus } : s)))
+    setStudents((prev) => prev.map((s) => s.id === student.id ? { ...s, status: newStatus } : s))
     toast.push({ title: `${student.name} marked as ${newStatus}`, status: "success", duration: 3000 })
   }
 
@@ -502,39 +681,49 @@ export function StudentsTool() {
     setDetailsId(null)
   }
 
-  function handleSearch(e: React.ChangeEvent<HTMLInputElement>) {
-    setSearch(e.currentTarget.value)
-    setPage(0)
-  }
-
-  function handleStatus(e: React.ChangeEvent<HTMLSelectElement>) {
-    setStatusFilter(e.currentTarget.value)
-    setPage(0)
-  }
-
-  function handleCourse(e: React.ChangeEvent<HTMLSelectElement>) {
-    setCourseFilter(e.currentTarget.value)
-    setPage(0)
-  }
-
-  function clearFilters() {
-    setSearch("")
-    setStatusFilter("all")
-    setCourseFilter("all")
-    setPage(0)
+  function handleCreateEnrollment(enrollment: Enrollment) {
+    if (!createEnrollmentStudent) return
+    setStudents((prev) =>
+      prev.map((s) =>
+        s.id === createEnrollmentStudent.id
+          ? { ...s, enrollments: [...s.enrollments, enrollment] }
+          : s,
+      ),
+    )
+    toast.push({ title: `Enrolled in ${enrollment.course}`, status: "success", duration: 3000 })
+    setCreateEnrollmentId(null)
   }
 
   return (
     <Box overflow="auto" height="fill">
-      {/* ── Dialogs ────────────────────────────────────────────── */}
+      {/* ── All dialogs at the top level as siblings ─────────────── */}
+
       {detailsStudent && (
         <DetailsDialog
           student={detailsStudent}
           onClose={() => setDetailsId(null)}
           onToggleStatus={handleToggleStatus}
           onRequestDelete={(s) => { setDetailsId(null); setDeleteId(s.id) }}
+          onViewPayment={(e) => setPaymentEnrollment(e)}
+          onCreateEnrollment={() => setCreateEnrollmentId(detailsStudent.id)}
         />
       )}
+
+      {paymentEnrollment && (
+        <PaymentDetailsDialog
+          enrollment={paymentEnrollment}
+          onClose={() => setPaymentEnrollment(null)}
+        />
+      )}
+
+      {createEnrollmentStudent && (
+        <CreateEnrollmentDialog
+          student={createEnrollmentStudent}
+          onClose={() => setCreateEnrollmentId(null)}
+          onSubmit={handleCreateEnrollment}
+        />
+      )}
+
       {deleteStudent && (
         <DeleteDialog
           student={deleteStudent}
@@ -543,18 +732,14 @@ export function StudentsTool() {
         />
       )}
 
-      {/* ── Page content ───────────────────────────────────────── */}
+      {/* ── Page ─────────────────────────────────────────────────── */}
       <Container width={4} paddingX={4} paddingY={5}>
         <Stack space={5}>
-          {/* Title */}
           <Stack space={2}>
             <Heading size={3}>Students</Heading>
-            <Text size={1} muted>
-              {students.length} registered student{students.length !== 1 ? "s" : ""}
-            </Text>
+            <Text size={1} muted>{students.length} registered student{students.length !== 1 ? "s" : ""}</Text>
           </Stack>
 
-          {/* Search & Filters */}
           <Card padding={4} radius={2} shadow={1}>
             <Flex gap={3} align="flex-end" wrap="wrap">
               <Box flex={1} style={{ minWidth: "220px" }}>
@@ -564,7 +749,7 @@ export function StudentsTool() {
                     icon={SearchIcon}
                     placeholder="Name or phone number…"
                     value={search}
-                    onChange={handleSearch}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => { setSearch(e.currentTarget.value); setPage(0) }}
                     clearButton={search.length > 0}
                     onClear={() => { setSearch(""); setPage(0) }}
                   />
@@ -574,7 +759,7 @@ export function StudentsTool() {
               <Box style={{ minWidth: "150px" }}>
                 <Stack space={2}>
                   <Label size={0}>Status</Label>
-                  <Select value={statusFilter} onChange={handleStatus}>
+                  <Select value={statusFilter} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => { setStatusFilter(e.currentTarget.value); setPage(0) }}>
                     <option value="all">All statuses</option>
                     <option value="active">Active</option>
                     <option value="inactive">Inactive</option>
@@ -585,39 +770,27 @@ export function StudentsTool() {
               <Box style={{ minWidth: "180px" }}>
                 <Stack space={2}>
                   <Label size={0}>Course</Label>
-                  <Select value={courseFilter} onChange={handleCourse}>
+                  <Select value={courseFilter} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => { setCourseFilter(e.currentTarget.value); setPage(0) }}>
                     <option value="all">All courses</option>
-                    {COURSES.map((c) => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
+                    {COURSES.map((c) => <option key={c} value={c}>{c}</option>)}
                   </Select>
                 </Stack>
               </Box>
 
               {hasActiveFilters && (
-                <Box>
-                  <Button
-                    mode="ghost"
-                    tone="critical"
-                    text="Clear"
-                    onClick={clearFilters}
-                    fontSize={1}
-                    padding={3}
-                  />
-                </Box>
+                <Button
+                  mode="ghost" tone="critical" text="Clear"
+                  onClick={() => { setSearch(""); setStatusFilter("all"); setCourseFilter("all"); setPage(0) }}
+                  fontSize={1} padding={3}
+                />
               )}
             </Flex>
           </Card>
 
-          {/* Table */}
           <Card padding={0} radius={2} shadow={1} overflow="hidden">
-            <Box padding={4} paddingBottom={3}>
-              <TableHeader />
-            </Box>
+            <Box padding={4} paddingBottom={3}><TableHeader /></Box>
 
-            {paged.length === 0 ? (
-              <EmptyState />
-            ) : (
+            {paged.length === 0 ? <EmptyState /> : (
               <Stack space={0}>
                 {paged.map((student, i) => (
                   <Box key={student.id}>
@@ -627,6 +800,7 @@ export function StudentsTool() {
                       onView={(s) => setDetailsId(s.id)}
                       onToggleStatus={handleToggleStatus}
                       onRequestDelete={(s) => setDeleteId(s.id)}
+                      onCreateEnrollment={(s) => setCreateEnrollmentId(s.id)}
                     />
                     {i < paged.length - 1 && <RowDivider />}
                   </Box>
