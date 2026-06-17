@@ -7,15 +7,12 @@ export const lessonSchemaType = defineType({
   title: "Lesson",
   type: "document",
   preview: {
-    select: {
-      title: "title",
-      moduleTitle: "module.title",
-      order: "order",
-    },
-    prepare({ title, moduleTitle, order }: { title?: string; moduleTitle?: string; order?: number }) {
+    select: { title: "title", materials: "materials" },
+    prepare({ title, materials }: { title?: string; materials?: unknown[] }) {
+      const count = Array.isArray(materials) ? materials.length : 0
       return {
         title: title || "Untitled Lesson",
-        subtitle: [order != null ? `#${order}` : null, moduleTitle].filter(Boolean).join(" · "),
+        subtitle: `${count} material${count !== 1 ? "s" : ""}`,
       }
     },
   },
@@ -26,21 +23,6 @@ export const lessonSchemaType = defineType({
       type: "string",
       description: "Lesson title shown to students.",
       validation: (Rule) => Rule.required(),
-    }),
-    defineField({
-      name: "module",
-      title: "Module",
-      type: "reference",
-      to: [{ type: "module" }],
-      description: "The module this lesson belongs to.",
-      validation: (Rule) => Rule.required(),
-    }),
-    defineField({
-      name: "order",
-      title: "Order",
-      type: "number",
-      description: "Position within the module. Lower numbers appear first.",
-      validation: (Rule) => Rule.required().integer().min(1),
     }),
     {
       ...richTextField({ name: "description", title: "Description" }),
@@ -59,9 +41,9 @@ export const lessonSchemaType = defineType({
       name: "materials",
       title: "Learning Materials",
       type: "array",
-      description: "Videos, PDFs, and worksheets that make up this lesson.",
+      description: "Videos, PDFs, and worksheets that make up this lesson. Drag to reorder.",
       of: [
-        // Video lesson
+        // ── Video ─────────────────────────────────────────────
         defineArrayMember({
           type: "object",
           name: "video",
@@ -97,6 +79,10 @@ export const lessonSchemaType = defineType({
               description: "Approximate video length in minutes.",
               validation: (Rule) => Rule.min(0).precision(1),
             }),
+            {
+              ...richTextField({ name: "notes", title: "Notes" }),
+              description: "Optional notes or context for students to read alongside the video.",
+            },
             defineField({
               name: "isHidden",
               title: "Hide",
@@ -107,7 +93,7 @@ export const lessonSchemaType = defineType({
           ],
         }),
 
-        // PDF document
+        // ── PDF Document ──────────────────────────────────────
         defineArrayMember({
           type: "object",
           name: "pdf",
@@ -134,6 +120,10 @@ export const lessonSchemaType = defineType({
               description: "Upload a PDF document.",
               validation: (Rule) => Rule.required(),
             }),
+            {
+              ...richTextField({ name: "description", title: "Description" }),
+              description: "Optional notes about what this document covers.",
+            },
             defineField({
               name: "isHidden",
               title: "Hide",
@@ -144,7 +134,7 @@ export const lessonSchemaType = defineType({
           ],
         }),
 
-        // Worksheet
+        // ── Worksheet ─────────────────────────────────────────
         defineArrayMember({
           type: "object",
           name: "worksheet",
@@ -170,6 +160,10 @@ export const lessonSchemaType = defineType({
               description: "Upload a worksheet (PDF, Word, etc.).",
               validation: (Rule) => Rule.required(),
             }),
+            {
+              ...richTextField({ name: "description", title: "Instructions" }),
+              description: "Optional instructions or notes about this worksheet.",
+            },
             defineField({
               name: "isHidden",
               title: "Hide",
@@ -181,12 +175,5 @@ export const lessonSchemaType = defineType({
         }),
       ],
     }),
-  ],
-  orderings: [
-    {
-      title: "Order",
-      name: "orderAsc",
-      by: [{ field: "order", direction: "asc" }],
-    },
   ],
 })

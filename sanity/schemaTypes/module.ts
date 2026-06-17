@@ -1,4 +1,4 @@
-import { defineField, defineType } from "sanity"
+import { defineArrayMember, defineField, defineType } from "sanity"
 
 import { richTextField } from "../common/rich-text-field"
 
@@ -7,15 +7,12 @@ export const moduleSchemaType = defineType({
   title: "Module",
   type: "document",
   preview: {
-    select: {
-      title: "title",
-      courseTitle: "course.title",
-      order: "order",
-    },
-    prepare({ title, courseTitle, order }: { title?: string; courseTitle?: string; order?: number }) {
+    select: { title: "title", lessons: "lessons" },
+    prepare({ title, lessons }: { title?: string; lessons?: unknown[] }) {
+      const count = Array.isArray(lessons) ? lessons.length : 0
       return {
         title: title || "Untitled Module",
-        subtitle: [order != null ? `#${order}` : null, courseTitle].filter(Boolean).join(" · "),
+        subtitle: `${count} lesson${count !== 1 ? "s" : ""}`,
       }
     },
   },
@@ -24,23 +21,8 @@ export const moduleSchemaType = defineType({
       name: "title",
       title: "Title",
       type: "string",
-      description: "Module title shown to students, e.g. \"Module 1: Grammar\".",
+      description: 'Module title shown to students, e.g. "Grammar" or "Vocabulary".',
       validation: (Rule) => Rule.required(),
-    }),
-    defineField({
-      name: "course",
-      title: "Course",
-      type: "reference",
-      to: [{ type: "course" }],
-      description: "The course this module belongs to.",
-      validation: (Rule) => Rule.required(),
-    }),
-    defineField({
-      name: "order",
-      title: "Order",
-      type: "number",
-      description: "Position within the course. Lower numbers appear first.",
-      validation: (Rule) => Rule.required().integer().min(1),
     }),
     {
       ...richTextField({ name: "description", title: "Description" }),
@@ -53,12 +35,14 @@ export const moduleSchemaType = defineType({
       description: "When enabled, this module is visible to enrolled students.",
       initialValue: false,
     }),
-  ],
-  orderings: [
-    {
-      title: "Order",
-      name: "orderAsc",
-      by: [{ field: "order", direction: "asc" }],
-    },
+
+    // ── Lessons ───────────────────────────────────────────────
+    defineField({
+      name: "lessons",
+      title: "Lessons",
+      type: "array",
+      description: "Lessons in this module in the order students will see them. Drag to reorder.",
+      of: [defineArrayMember({ type: "reference", to: [{ type: "lesson" }] })],
+    }),
   ],
 })

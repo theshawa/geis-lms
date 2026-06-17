@@ -21,6 +21,7 @@ export const courseSchemaType = defineType({
   groups: [
     { name: "overview", title: "Overview", default: true },
     { name: "instructor", title: "Instructor" },
+    { name: "modules", title: "Modules" },
     { name: "pricing", title: "Pricing" },
     { name: "syllabus", title: "Syllabus" },
     { name: "meta", title: "SEO & Meta" },
@@ -116,18 +117,25 @@ export const courseSchemaType = defineType({
           description: "Instructor's display name shown on the course page.",
           validation: (Rule) => Rule.required(),
         }),
-        defineField({
-          name: "bio",
-          title: "Bio",
-          type: "text",
-          rows: 3,
+        {
+          ...richTextField({ name: "bio", title: "Bio" }),
           description: "Short biography shown alongside the instructor name.",
-        }),
+        },
         {
           ...imageField({ name: "photo", title: "Photo" }),
           description: "Profile photo. Recommended: square, at least 200×200 px.",
         },
       ],
+    }),
+
+    // ── Modules ───────────────────────────────────────────────
+    defineField({
+      name: "modules",
+      title: "Modules",
+      type: "array",
+      group: "modules",
+      description: "Course modules in the order students will see them. Drag to reorder.",
+      of: [defineArrayMember({ type: "reference", to: [{ type: "module" }] })],
     }),
 
     // ── Pricing ───────────────────────────────────────────────
