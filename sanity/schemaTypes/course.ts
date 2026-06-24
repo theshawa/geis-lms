@@ -1,20 +1,122 @@
 import { defineArrayMember, defineField, defineType } from "sanity"
+import { DocumentIcon, EarthGlobeIcon, PlayIcon, UploadIcon } from "@sanity/icons"
 
 import { imageField } from "../common/image-field"
 import { richTextField } from "../common/rich-text-field"
+import { BunnyVideoInput } from "../components/BunnyVideoInput"
+
+// ── Shared material members (bunnyVideo, video, pdf, worksheet) ────────────
+
+const materialMembers = [
+  // ── Bunny Video ───────────────────────────────────────────
+  defineArrayMember({
+    type: "object",
+    name: "bunnyVideo",
+    title: "Video (Bunny Stream)",
+    icon: UploadIcon,
+    components: { input: BunnyVideoInput },
+    preview: {
+      select: { title: "title", duration: "duration", videoId: "videoId", processingStatus: "processingStatus" },
+      prepare({ title, duration, videoId, processingStatus }: {
+        title?: string; duration?: number; videoId?: string; processingStatus?: string
+      }) {
+        const statusLabel =
+          !videoId               ? "No video uploaded" :
+          processingStatus === "ready"      ? "Ready" :
+          processingStatus === "error"      ? "Processing error" :
+          processingStatus === "processing" ? "Processing…" : "Uploaded"
+        return {
+          title: title || "Untitled Video",
+          subtitle: [statusLabel, duration ? `${duration} min` : null].filter(Boolean).join(" · "),
+        }
+      },
+    },
+    fields: [
+      defineField({ name: "title",            title: "Title",             type: "string" }),
+      defineField({ name: "videoId",          title: "Bunny Video ID",    type: "string", readOnly: true }),
+      defineField({ name: "libraryId",        title: "Bunny Library ID",  type: "number", readOnly: true }),
+      defineField({ name: "processingStatus", title: "Processing Status", type: "string", hidden: true }),
+      defineField({ name: "duration", title: "Duration (minutes)", type: "number",
+        validation: (Rule) => Rule.min(0).precision(1) }),
+      { ...richTextField({ name: "notes", title: "Notes" }),
+        description: "Optional notes shown alongside the video." },
+      defineField({ name: "isHidden", title: "Hide", type: "boolean", initialValue: false }),
+    ],
+  }),
+
+  // ── URL Video ─────────────────────────────────────────────
+  defineArrayMember({
+    type: "object",
+    name: "video",
+    title: "Video (URL)",
+    icon: PlayIcon,
+    preview: {
+      select: { title: "title", duration: "duration" },
+      prepare({ title, duration }: { title?: string; duration?: number }) {
+        return { title: title || "Untitled Video", subtitle: duration ? `Video URL · ${duration} min` : "Video URL" }
+      },
+    },
+    fields: [
+      defineField({ name: "title",    title: "Title",    type: "string", validation: (Rule) => Rule.required() }),
+      defineField({ name: "url",      title: "Video URL", type: "url",
+        description: "YouTube or Vimeo URL.", validation: (Rule) => Rule.required() }),
+      defineField({ name: "duration", title: "Duration (minutes)", type: "number",
+        validation: (Rule) => Rule.min(0).precision(1) }),
+      { ...richTextField({ name: "notes", title: "Notes" }),
+        description: "Optional notes shown alongside the video." },
+      defineField({ name: "isHidden", title: "Hide", type: "boolean", initialValue: false }),
+    ],
+  }),
+
+  // ── File Document ─────────────────────────────────────────
+  defineArrayMember({
+    type: "object",
+    name: "fileDocument",
+    title: "File",
+    icon: DocumentIcon,
+    preview: {
+      select: { title: "title" },
+      prepare({ title }: { title?: string }) { return { title: title || "Untitled File", subtitle: "File" } },
+    },
+    fields: [
+      defineField({ name: "title",       title: "Title",       type: "string", validation: (Rule) => Rule.required() }),
+      defineField({ name: "file",        title: "File",        type: "file",   validation: (Rule) => Rule.required() }),
+      defineField({ name: "description", title: "Description", type: "text",   description: "Optional notes about this file." }),
+      defineField({ name: "isHidden",    title: "Hide",        type: "boolean", initialValue: false }),
+    ],
+  }),
+
+  // ── External Link ─────────────────────────────────────────
+  defineArrayMember({
+    type: "object",
+    name: "externalLink",
+    title: "External Link",
+    icon: EarthGlobeIcon,
+    preview: {
+      select: { title: "title", url: "url" },
+      prepare({ title, url }: { title?: string; url?: string }) {
+        return { title: title || "Untitled Link", subtitle: url ?? "External Link" }
+      },
+    },
+    fields: [
+      defineField({ name: "title",       title: "Title",       type: "string", validation: (Rule) => Rule.required() }),
+      defineField({ name: "url",         title: "URL",         type: "url",    validation: (Rule) => Rule.required() }),
+      defineField({ name: "description", title: "Description", type: "text",   description: "Optional description shown to students." }),
+      defineField({ name: "isHidden",    title: "Hide",        type: "boolean", initialValue: false }),
+    ],
+  }),
+]
+
+// ── Course schema ──────────────────────────────────────────────────────────
 
 export const courseSchemaType = defineType({
   name: "course",
   title: "Course",
   type: "document",
   groups: [
-    { name: "overview",    title: "Overview",    default: true },
-    { name: "instructor",  title: "Instructor"               },
-    { name: "modules",     title: "Modules"                  },
-    { name: "enrollment",  title: "Enrollment"               },
-    { name: "pricing",     title: "Pricing"                  },
-    { name: "syllabus",    title: "Syllabus"                 },
-    { name: "meta",        title: "SEO & Meta"               },
+    { name: "overview",   title: "Overview",  default: true },
+    { name: "modules",    title: "Modules"                  },
+    { name: "enrollment", title: "Enrollment"               },
   ],
   preview: {
     select: {
@@ -65,6 +167,13 @@ export const courseSchemaType = defineType({
       group: "overview",
       description: "Full course description shown on the course page.",
     },
+    defineField({
+      name: "introVideo",
+      title: "Introduction Video URL",
+      type: "url",
+      group: "overview",
+      description: "Optional YouTube or Vimeo URL for a preview video shown on the course page.",
+    }),
     {
       ...imageField({ name: "poster", title: "Poster Image", required: true }),
       group: "overview",
@@ -77,15 +186,135 @@ export const courseSchemaType = defineType({
       group: "overview",
       description: "When enabled, this course is visible to students.",
       initialValue: false,
+      validation: (Rule) =>
+        Rule.custom(async (currentValue, context) => {
+          if (currentValue !== false) return true
+
+          const docId = context.document?._id as string | undefined
+          if (!docId) return true
+
+          const publishedId = docId.replace(/^drafts\./, "")
+          const client = context.getClient({ apiVersion: "2024-01-01" })
+          const published = await client.fetch<{ isPublished?: boolean } | null>(
+            `*[_id == $id][0]{ isPublished }`,
+            { id: publishedId }
+          )
+
+          if (!published || !published.isPublished) return true
+
+          const res = await fetch(`/api/admin/courses/${publishedId}/enrollment-check`)
+          if (!res.ok) return true
+
+          const data = await res.json() as { activeCount: number }
+          if (data.activeCount > 0) {
+            return (
+              `Cannot unpublish: this course has ${data.activeCount} active enrollment` +
+              `${data.activeCount !== 1 ? "s" : ""}. Cancel all active enrollments before unpublishing.`
+            )
+          }
+          return true
+        }),
     }),
+
+    // ── Modules (inline) ──────────────────────────────────────
     defineField({
-      name: "enrollmentOpen",
-      title: "Enrollment Open",
-      type: "boolean",
-      group: "enrollment",
-      description: "When enabled, students can enroll in this course.",
-      initialValue: true,
+      name: "modules",
+      title: "Modules",
+      type: "array",
+      group: "modules",
+      description: "Course modules in the order students will see them. Drag to reorder.",
+      of: [
+        defineArrayMember({
+          type: "object",
+          name: "module",
+          title: "Module",
+          preview: {
+            select: { title: "title", lessons: "lessons" },
+            prepare({ title, lessons }: { title?: string; lessons?: unknown[] }) {
+              const count = Array.isArray(lessons) ? lessons.length : 0
+              return {
+                title: title || "Untitled Module",
+                subtitle: `${count} lesson${count !== 1 ? "s" : ""}`,
+              }
+            },
+          },
+          fields: [
+            defineField({
+              name: "title",
+              title: "Title",
+              type: "string",
+              description: 'Module title shown to students, e.g. "Grammar" or "Vocabulary".',
+              validation: (Rule) => Rule.required(),
+            }),
+            {
+              ...richTextField({ name: "description", title: "Description" }),
+              description: "Optional overview of this module shown to students.",
+            },
+            defineField({
+              name: "isPublished",
+              title: "Published",
+              type: "boolean",
+              description: "When enabled, this module is visible to enrolled students.",
+              initialValue: false,
+            }),
+
+            // ── Lessons (inline) ──────────────────────────────
+            defineField({
+              name: "lessons",
+              title: "Lessons",
+              type: "array",
+              description: "Lessons in this module in the order students will see them. Drag to reorder.",
+              of: [
+                defineArrayMember({
+                  type: "object",
+                  name: "lesson",
+                  title: "Lesson",
+                  preview: {
+                    select: { title: "title", materials: "materials" },
+                    prepare({ title, materials }: { title?: string; materials?: unknown[] }) {
+                      const count = Array.isArray(materials) ? materials.length : 0
+                      return {
+                        title: title || "Untitled Lesson",
+                        subtitle: `${count} material${count !== 1 ? "s" : ""}`,
+                      }
+                    },
+                  },
+                  fields: [
+                    defineField({
+                      name: "title",
+                      title: "Title",
+                      type: "string",
+                      description: "Lesson title shown to students.",
+                      validation: (Rule) => Rule.required(),
+                    }),
+                    {
+                      ...richTextField({ name: "description", title: "Description" }),
+                      description: "Lesson overview or introduction shown before the materials.",
+                    },
+                    defineField({
+                      name: "isPublished",
+                      title: "Published",
+                      type: "boolean",
+                      description: "When enabled, this lesson is visible to enrolled students.",
+                      initialValue: false,
+                    }),
+                    defineField({
+                      name: "materials",
+                      title: "Materials",
+                      type: "array",
+                      description: "Videos, PDFs, and worksheets that make up this lesson. Drag to reorder.",
+                      of: materialMembers,
+                    }),
+                  ],
+                }),
+              ],
+            }),
+          ],
+        }),
+      ],
     }),
+
+    // ── Enrollment ────────────────────────────────────────────
     defineField({
       name: "enrollmentPeriod",
       title: "Enrollment Period (months)",
@@ -98,211 +327,73 @@ export const courseSchemaType = defineType({
           .min(1)
           .error("Enrollment period must be a positive whole number of months."),
     }),
-
-    // ── Instructor ────────────────────────────────────────────
     defineField({
-      name: "instructor",
-      title: "Instructor",
-      type: "reference",
-      to: [{ type: "instructor" }],
-      group: "instructor",
-      description: "The instructor who teaches this course.",
-    }),
+      name: "isFree",
+      title: "Free for everyone",
+      type: "boolean",
+      group: "enrollment",
+      description:
+        "When enabled, any registered student can enroll immediately without admin approval. When disabled, students submit an enrollment request that you must approve before they gain access.",
+      initialValue: false,
+      validation: (Rule) => [
+        Rule.custom(async (currentValue, context) => {
+          const docId = context.document?._id as string | undefined
+          if (!docId) return true
 
-    // ── Modules ───────────────────────────────────────────────
-    defineField({
-      name: "modules",
-      title: "Modules",
-      type: "array",
-      group: "modules",
-      description: "Course modules in the order students will see them. Drag to reorder.",
-      of: [defineArrayMember({ type: "reference", to: [{ type: "module" }] })],
-    }),
+          const publishedId = docId.replace(/^drafts\./, "")
+          const client = context.getClient({ apiVersion: "2024-01-01" })
+          const published = await client.fetch<{ isFree?: boolean } | null>(
+            `*[_id == $id][0]{ isFree }`,
+            { id: publishedId }
+          )
 
-    // ── Pricing ───────────────────────────────────────────────
-    defineField({
-      name: "price",
-      title: "Price",
-      type: "object",
-      group: "pricing",
-      validation: (Rule) => Rule.required(),
-      fields: [
-        defineField({
-          name: "isFree",
-          title: "Free Course",
-          type: "boolean",
-          description: "Check this to make the course available for free.",
-          initialValue: false,
-        }),
-        defineField({
-          name: "amount",
-          title: "Amount (LKR)",
-          type: "number",
-          description: "Original price before any discounts.",
-          hidden: ({ parent }) => !!(parent as { isFree?: boolean })?.isFree,
-          validation: (Rule) =>
-            Rule.custom((amount, context) => {
-              const isFree = (context.parent as { isFree?: boolean })?.isFree
-              if (!isFree && (amount == null || amount < 0)) {
-                return "Amount is required for paid courses."
-              }
-              return true
-            }).precision(2),
-        }),
-        defineField({
-          name: "discountedAmount",
-          title: "Discounted Amount (LKR)",
-          type: "number",
-          description: "Price after discounts — must be less than the original price.",
-          hidden: ({ parent }) => !!(parent as { isFree?: boolean })?.isFree,
-          validation: (Rule) =>
-            Rule.min(0)
-              .precision(2)
-              .custom((discountedAmount, context) => {
-                const amount = (context.parent as { amount?: number })?.amount
-                if (discountedAmount != null && amount != null && discountedAmount >= amount) {
-                  return "Discounted amount must be less than the original price."
-                }
-                return true
-              }),
-        }),
-      ],
-    }),
+          if (!published) return true
 
-    // ── Syllabus ──────────────────────────────────────────────
-    defineField({
-      name: "syllabus",
-      title: "Syllabus",
-      type: "array",
-      group: "syllabus",
-      description: "High-level topic outline shown to prospective students before they enroll.",
-      validation: (Rule) => Rule.required().min(1),
-      of: [
-        defineArrayMember({
-          type: "object",
-          name: "syllabusSection",
-          title: "Section",
-          preview: {
-            select: { title: "title", topics: "topics" },
-            prepare({ title, topics }: { title?: string; topics?: unknown[] }) {
-              const count = Array.isArray(topics) ? topics.length : 0
-              return {
-                title: title || "Untitled section",
-                subtitle: `${count} topic${count !== 1 ? "s" : ""}`,
-              }
-            },
-          },
-          fields: [
-            defineField({
-              name: "title",
-              title: "Section Title",
-              type: "string",
-              description: 'A short heading, e.g. "Grammar" or "Advanced Techniques".',
-            }),
-            defineField({
-              name: "topics",
-              title: "Topics",
-              type: "array",
-              description: "List of topics or lessons covered in this section.",
-              validation: (Rule) =>
-                Rule.required().min(1).error("Each section must have at least one topic."),
-              of: [defineArrayMember({ type: "string" })],
-            }),
-          ],
-        }),
-      ],
-    }),
+          const publishedValue = published.isFree ?? false
+          if (publishedValue === (currentValue ?? false)) return true
 
-    // ── SEO & Meta ────────────────────────────────────────────
-    defineField({
-      name: "meta",
-      title: "SEO & Meta",
-      type: "object",
-      group: "meta",
-      fields: [
-        defineField({
-          name: "title",
-          title: "Meta Title",
-          type: "object",
-          fields: [
-            defineField({
-              name: "useCustom",
-              title: "Use custom title",
-              type: "boolean",
-              description: "By default the course title is used. Enable to set a custom meta title.",
-              initialValue: false,
-            }),
-            defineField({
-              name: "value",
-              title: "Custom Title",
-              type: "string",
-              hidden: ({ parent }) => !(parent as { useCustom?: boolean })?.useCustom,
-              validation: (Rule) =>
-                Rule.custom((value, context) => {
-                  const useCustom = (context.parent as { useCustom?: boolean })?.useCustom
-                  if (useCustom && !value) return "Custom title is required when enabled."
-                  if (value && value.length > 60)
-                    return { message: "Meta title should be 60 characters or fewer.", level: "warning" }
-                  return true
-                }),
-            }),
-          ],
+          const res = await fetch(`/api/admin/courses/${publishedId}/enrollment-check`)
+          if (!res.ok) return true
+
+          const data = await res.json() as { activeCount: number }
+          if (data.activeCount > 0) {
+            const direction = currentValue ? "paid to free" : "free to paid"
+            return (
+              `Cannot switch enrollment type (${direction}): ` +
+              `this course has ${data.activeCount} active enrollment` +
+              `${data.activeCount !== 1 ? "s" : ""}. ` +
+              `Resolve all active enrollments before making this change.`
+            )
+          }
+          return true
         }),
-        defineField({
-          name: "description",
-          title: "Meta Description",
-          type: "object",
-          fields: [
-            defineField({
-              name: "useCustom",
-              title: "Use custom description",
-              type: "boolean",
-              description:
-                "By default the first paragraph of the description is used. Enable to set a custom meta description.",
-              initialValue: false,
-            }),
-            defineField({
-              name: "value",
-              title: "Custom Description",
-              type: "text",
-              rows: 3,
-              hidden: ({ parent }) => !(parent as { useCustom?: boolean })?.useCustom,
-              validation: (Rule) =>
-                Rule.custom((value, context) => {
-                  const useCustom = (context.parent as { useCustom?: boolean })?.useCustom
-                  if (useCustom && !value) return "Custom description is required when enabled."
-                  if (value && value.length > 160)
-                    return { message: "Meta description should be 160 characters or fewer.", level: "warning" }
-                  return true
-                }),
-            }),
-          ],
-        }),
-        defineField({
-          name: "ogImage",
-          title: "OG Image",
-          type: "object",
-          fields: [
-            defineField({
-              name: "useCustom",
-              title: "Use custom OG image",
-              type: "boolean",
-              description: "By default the course poster is used. Enable to set a custom social sharing image.",
-              initialValue: false,
-            }),
-            {
-              ...imageField({ name: "value", title: "Custom OG Image" }),
-              description: "Recommended size: 1200×630 px.",
-              hidden: ({ parent }: { parent?: { useCustom?: boolean } }) => !parent?.useCustom,
-              validation: (Rule) =>
-                Rule.custom((value, context) => {
-                  const useCustom = (context.parent as { useCustom?: boolean })?.useCustom
-                  if (useCustom && !value) return "Custom OG image is required when enabled."
-                  return true
-                }),
-            },
-          ],
-        }),
+        Rule.custom(async (currentValue, context) => {
+          if (currentValue !== true) return true
+
+          const docId = context.document?._id as string | undefined
+          if (!docId) return true
+
+          const publishedId = docId.replace(/^drafts\./, "")
+          const client = context.getClient({ apiVersion: "2024-01-01" })
+          const published = await client.fetch<{ isFree?: boolean } | null>(
+            `*[_id == $id][0]{ isFree }`,
+            { id: publishedId }
+          )
+
+          if (!published || (published.isFree ?? false)) return true
+
+          const res = await fetch(`/api/admin/courses/${publishedId}/enrollment-check`)
+          if (!res.ok) return true
+
+          const data = await res.json() as { pendingCount: number }
+          if (data.pendingCount > 0) {
+            return (
+              `${data.pendingCount} pending enrollment request` +
+              `${data.pendingCount !== 1 ? "s" : ""} will be automatically approved when you publish this change.`
+            )
+          }
+          return true
+        }).warning(),
       ],
     }),
   ],

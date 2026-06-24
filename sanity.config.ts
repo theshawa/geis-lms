@@ -10,7 +10,7 @@ import {structureTool} from 'sanity/structure'
 
 // Go to https://www.sanity.io/docs/api-versioning to learn how API versioning works
 import {apiVersion, dataset, projectId} from './sanity/env'
-import {announcementsPlugin} from './sanity/plugins/announcements'
+import {CourseDeleteAction, CoursePublishAction} from './sanity/plugins/course-actions'
 import {dashboardPlugin} from './sanity/plugins/dashboard'
 import {enrollmentsPlugin} from './sanity/plugins/enrollments'
 import {studentsPlugin} from './sanity/plugins/students'
@@ -21,14 +21,23 @@ export default defineConfig({
   basePath: '/admin',
   projectId,
   dataset,
-  // Add and edit the content schema in the './sanity/schemaTypes' folder
   schema,
+  document: {
+    actions: (prev, context) => {
+      if (context.schemaType !== 'course') return prev
+      return prev.map((action) => {
+        const a = action as { action?: string }
+        if (a.action === 'delete') return CourseDeleteAction
+        if (a.action === 'publish') return CoursePublishAction
+        return action
+      })
+    },
+  },
   plugins: [
     dashboardPlugin(),
     studentsPlugin(),
     enrollmentsPlugin(),
-    announcementsPlugin(),
-    structureTool({structure, title: 'Content Manager', name: 'content'}),
+    structureTool({structure, title: 'Course Details', name: 'content'}),
     // Vision is for querying with GROQ from inside the Studio
     // https://www.sanity.io/docs/the-vision-plugin
     visionTool({defaultApiVersion: apiVersion}),

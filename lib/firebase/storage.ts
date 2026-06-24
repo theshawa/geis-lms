@@ -1,29 +1,27 @@
-"use client"
+import "server-only"
 
-import {
-  deleteObject,
-  getDownloadURL,
-  ref,
-  uploadBytes,
-  type UploadMetadata,
-} from "firebase/storage"
-
-import { storage } from "./client"
+import { adminStorage } from "./admin"
 
 export async function uploadFile(
   path: string,
-  file: File | Blob,
-  metadata?: UploadMetadata
+  file: Buffer | Uint8Array,
+  contentType?: string
 ): Promise<string> {
-  const storageRef = ref(storage, path)
-  const snapshot = await uploadBytes(storageRef, file, metadata)
-  return getDownloadURL(snapshot.ref)
+  const bucket = adminStorage.bucket()
+  const fileRef = bucket.file(path)
+  await fileRef.save(file, { contentType })
+  await fileRef.makePublic()
+  return fileRef.publicUrl()
 }
 
 export async function getFileUrl(path: string): Promise<string> {
-  return getDownloadURL(ref(storage, path))
+  const [url] = await adminStorage.bucket().file(path).getSignedUrl({
+    action: "read",
+    expires: Date.now() + 60 * 60 * 1000, // 1 hour
+  })
+  return url
 }
 
 export async function deleteFile(path: string): Promise<void> {
-  await deleteObject(ref(storage, path))
+  await adminStorage.bucket().file(path).delete()
 }
