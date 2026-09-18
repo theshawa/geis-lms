@@ -91,7 +91,7 @@ export default async function WatchPage({
   const sessionCookie = cookieStore.get("__session")?.value
 
   if (!sessionCookie) {
-    redirect(`/login?redirect=/courses/${category}/${slug}/watch`)
+    redirect(`/login?from=${encodeURIComponent(`/courses/${category}/${slug}/watch`)}`)
   }
 
   let uid: string
@@ -101,7 +101,7 @@ export default async function WatchPage({
     uid       = decoded.uid
     userEmail = decoded.email ?? "student"
   } catch {
-    redirect(`/login?redirect=/courses/${category}/${slug}/watch`)
+    redirect(`/login?from=${encodeURIComponent(`/courses/${category}/${slug}/watch`)}`)
   }
 
   // 2. Fetch course from Sanity

@@ -10,5 +10,6 @@ export default async function AccountPage() {
   const profile = await getDocument<Record<string, unknown>>(`users/${user.uid}`)
   if (!profile) redirect("/register")
 
-  return <AccountView uid={user.uid} profile={profile} />
+  // Profiles created before email was stored fall back to the session's Google email
+  return <AccountView profile={{ ...profile, email: profile.email ?? user.email ?? null }} />
 }

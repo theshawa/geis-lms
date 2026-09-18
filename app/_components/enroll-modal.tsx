@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { onAuthStateChanged, type User } from "firebase/auth"
 import { CheckCircle, Clock, Loader2, ShieldCheck, X } from "lucide-react"
 import Link from "next/link"
@@ -24,6 +24,7 @@ type Props = {
 
 export default function EnrollModal({ course, isOpen, onClose }: Props) {
   const pathname = usePathname()
+  const router = useRouter()
   const { refresh } = useEnrollments()
   const [user, setUser] = useState<User | null | undefined>(undefined)
   const [agreed, setAgreed] = useState(false)
@@ -77,6 +78,11 @@ export default function EnrollModal({ course, isOpen, onClose }: Props) {
       })
       if (!res.ok) {
         const data = await res.json()
+        // Signed in with Google but never finished registration
+        if (res.status === 404 && data.error === "Profile not found") {
+          router.push(`/register?from=${encodeURIComponent(pathname)}`)
+          return
+        }
         setError(
           data.error === "Already enrolled"
             ? "You have already submitted an enrollment for this course."

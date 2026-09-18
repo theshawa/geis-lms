@@ -1,53 +1,29 @@
 "use client"
 
-import {
-  type ConfirmationResult,
-  RecaptchaVerifier,
-  signInWithPhoneNumber,
-  signOut,
-  type User,
-} from "firebase/auth"
+import { GoogleAuthProvider, signInWithPopup, signOut, type User } from "firebase/auth"
 
 import { auth } from "./client"
 
-let recaptchaVerifier: RecaptchaVerifier | null = null
-
-export function getRecaptchaVerifier(containerId: string): RecaptchaVerifier {
-  if (!recaptchaVerifier) {
-    recaptchaVerifier = new RecaptchaVerifier(auth, containerId, {
-      size: "invisible",
-    })
-  }
-  return recaptchaVerifier
-}
-
-export function resetRecaptchaVerifier() {
-  recaptchaVerifier?.clear()
-  recaptchaVerifier = null
-}
-
-export async function startPhoneSignIn(
-  phoneE164: string,
-  verifier: RecaptchaVerifier
-): Promise<ConfirmationResult> {
-  return signInWithPhoneNumber(auth, phoneE164, verifier)
-}
-
-export async function confirmOtp(
-  confirmationResult: ConfirmationResult,
-  code: string
-): Promise<User> {
-  const result = await confirmationResult.confirm(code)
+export async function signInWithGoogle(): Promise<User> {
+  const provider = new GoogleAuthProvider()
+  // Always show the account chooser so shared devices don't silently reuse an account
+  provider.setCustomParameters({ prompt: "select_account" })
+  const result = await signInWithPopup(auth, provider)
   return result.user
 }
 
-export async function createSession(user: User): Promise<void> {
+// Exchanges the Firebase ID token for an httpOnly session cookie.
+// Resolves with whether the user has completed their student profile.
+export async function createSession(user: User): Promise<{ hasProfile: boolean }> {
   const idToken = await user.getIdToken()
-  await fetch("/api/auth/session", {
+  const res = await fetch("/api/auth/session", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ idToken }),
   })
+  if (!res.ok) throw new Error("session-failed")
+  const data = (await res.json()) as { hasProfile: boolean }
+  return { hasProfile: data.hasProfile }
 }
 
 export async function signOutUser(): Promise<void> {

@@ -1,30 +1,38 @@
 import { FieldValue } from "firebase-admin/firestore"
-import { cookies } from "next/headers"
 import { type NextRequest, NextResponse } from "next/server"
 
-import { adminAuth, adminDb } from "@/lib/firebase/admin"
+import { adminDb } from "@/lib/firebase/admin"
+import { getCurrentUser } from "@/lib/firebase/session"
 
-const SESSION_COOKIE = "__session"
-const TWO_WEEKS_MS = 60 * 60 * 24 * 14 * 1000
+const PHONE_RE = /^\+94\d{9}$/
+const NIC_RE = /^(\d{9}[VX]|\d{12})$/
+
+// Firestore ALREADY_EXISTS gRPC status
+const ALREADY_EXISTS = 6
 
 export async function POST(req: NextRequest) {
-  const { idToken, profile } = await req.json()
-
-  if (!idToken || !profile) {
-    return NextResponse.json({ error: "Missing fields" }, { status: 400 })
+  // The user already signed in with Google — the session cookie identifies them.
+  const user = await getCurrentUser()
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 
-  let uid: string
-  try {
-    const decoded = await adminAuth.verifyIdToken(idToken)
-    uid = decoded.uid
-  } catch {
-    return NextResponse.json({ error: "Invalid token" }, { status: 401 })
+  const { profile } = await req.json()
+  if (
+    !profile ||
+    typeof profile.fullName !== "string" || profile.fullName.trim().length < 3 ||
+    typeof profile.nic !== "string" || !NIC_RE.test(profile.nic) ||
+    !profile.dateOfBirth || !profile.gender ||
+    typeof profile.phone !== "string" || !PHONE_RE.test(profile.phone) ||
+    !profile.school || !profile.grade
+  ) {
+    return NextResponse.json({ error: "Invalid profile" }, { status: 400 })
   }
 
   try {
-    await adminDb.collection("users").doc(uid).set({
-      fullName: profile.fullName,
+    // create() rejects if the doc exists, so a repeat submit can't overwrite a profile
+    await adminDb.collection("users").doc(user.uid).create({
+      fullName: profile.fullName.trim(),
       nic: profile.nic,
       dateOfBirth: profile.dateOfBirth,
       gender: profile.gender,
@@ -32,27 +40,16 @@ export async function POST(req: NextRequest) {
       school: profile.school,
       grade: profile.grade,
       stream: profile.stream ?? null,
+      email: user.email ?? null,
+      photoURL: user.picture ?? null,
       role: "student",
       createdAt: FieldValue.serverTimestamp(),
     })
-  } catch {
+  } catch (err) {
+    if ((err as { code?: number })?.code === ALREADY_EXISTS) {
+      return NextResponse.json({ error: "Profile already exists" }, { status: 409 })
+    }
     return NextResponse.json({ error: "Failed to save profile" }, { status: 500 })
-  }
-
-  try {
-    const sessionCookie = await adminAuth.createSessionCookie(idToken, {
-      expiresIn: TWO_WEEKS_MS,
-    })
-    const cookieStore = await cookies()
-    cookieStore.set(SESSION_COOKIE, sessionCookie, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: TWO_WEEKS_MS / 1000,
-      path: "/",
-    })
-  } catch {
-    return NextResponse.json({ error: "Failed to create session" }, { status: 500 })
   }
 
   return NextResponse.json({ success: true })
