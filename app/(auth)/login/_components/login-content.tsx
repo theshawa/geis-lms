@@ -66,7 +66,7 @@ export default function LoginContent({ redirectTo }: { redirectTo: string }) {
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-800">
           <GraduationCap className="h-6 w-6 text-white" />
         </div>
-        <span className="text-xl font-bold tracking-tight text-slate-900">John Doe</span>
+        <span className="text-xl font-bold tracking-tight text-slate-900">GEIS Online School</span>
       </Link>
 
       <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-8">

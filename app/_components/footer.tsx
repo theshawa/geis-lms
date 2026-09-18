@@ -66,16 +66,18 @@ export default function Footer() {
                 <GraduationCap className="h-5 w-5 text-white" />
               </div>
               <div>
-                <span className="block text-sm font-bold leading-tight text-slate-900">
-                  John Doe
+                <span className="block text-sm leading-tight font-bold text-slate-900">
+                  GEIS Online School
                 </span>
-                <span className="block text-xs text-slate-400">English Tuition</span>
+                <span className="block text-xs text-slate-400">
+                  English Tuition
+                </span>
               </div>
             </Link>
 
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-slate-500">
-              Expert English tuition for school students and lifelong learners — building
-              confidence and excellence since 2015.
+              Expert English tuition for school students and lifelong learners —
+              building confidence and excellence since 2015.
             </p>
 
             <div className="mt-6 flex items-center gap-2">
@@ -94,7 +96,9 @@ export default function Footer() {
 
           {/* Quick Links */}
           <div>
-            <h3 className="text-sm font-semibold text-slate-900">Quick Links</h3>
+            <h3 className="text-sm font-semibold text-slate-900">
+              Quick Links
+            </h3>
             <ul className="mt-4 space-y-3">
               {quickLinks.map((l) => (
                 <li key={l.href}>
@@ -160,18 +164,31 @@ export default function Footer() {
       <div className="border-t border-slate-100">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-6 sm:flex-row sm:px-6 lg:px-8">
           <p className="text-sm text-slate-400">
-            © 2026 John Doe. All Rights Reserved.
+            © 2026 GEIS Online School. All Rights Reserved.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1">
-            <Link href="/terms" className="text-sm text-slate-400 transition-colors hover:text-slate-700">
+            <Link
+              href="/terms"
+              className="text-sm text-slate-400 transition-colors hover:text-slate-700"
+            >
               Terms of service
             </Link>
-            <span className="text-slate-300" aria-hidden>|</span>
-            <Link href="/privacy" className="text-sm text-slate-400 transition-colors hover:text-slate-700">
+            <span className="text-slate-300" aria-hidden>
+              |
+            </span>
+            <Link
+              href="/privacy"
+              className="text-sm text-slate-400 transition-colors hover:text-slate-700"
+            >
               Privacy policy
             </Link>
-            <span className="text-slate-300" aria-hidden>|</span>
-            <Link href="/login" className="text-sm text-slate-400 transition-colors hover:text-slate-700">
+            <span className="text-slate-300" aria-hidden>
+              |
+            </span>
+            <Link
+              href="/login"
+              className="text-sm text-slate-400 transition-colors hover:text-slate-700"
+            >
               Login &amp; Register
             </Link>
           </div>

@@ -136,18 +136,25 @@ export default function RegisterContent({
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-800">
           <GraduationCap className="h-6 w-6 text-white" />
         </div>
-        <span className="text-xl font-bold tracking-tight text-slate-900">John Doe</span>
+        <span className="text-xl font-bold tracking-tight text-slate-900">
+          GEIS Online School
+        </span>
       </Link>
 
       <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8">
         {/* Progress */}
         <div className="mb-8">
           <div className="mb-2 flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">Step {progressStep} of 2</span>
+            <span className="text-xs font-semibold text-slate-500">
+              Step {progressStep} of 2
+            </span>
             <span className="text-xs text-slate-400">{STEP_LABELS[step]}</span>
           </div>
           <div className="h-1 w-full overflow-hidden rounded-full bg-slate-100">
-            <div className="h-full rounded-full bg-slate-800 transition-all duration-300" style={{ width: `${(progressStep / 2) * 100}%` }} />
+            <div
+              className="h-full rounded-full bg-slate-800 transition-all duration-300"
+              style={{ width: `${(progressStep / 2) * 100}%` }}
+            />
           </div>
         </div>
 
@@ -155,21 +162,56 @@ export default function RegisterContent({
         {step === "personal" && (
           <>
             <div className="mb-6">
-              <h1 className="text-xl font-bold text-slate-900">Personal Details</h1>
-              <p className="mt-1 text-sm text-slate-500">Tell us a bit about yourself.</p>
+              <h1 className="text-xl font-bold text-slate-900">
+                Personal Details
+              </h1>
+              <p className="mt-1 text-sm text-slate-500">
+                Tell us a bit about yourself.
+              </p>
             </div>
             <div className="space-y-4">
               <Field label="Full Name" error={personalErrors.fullName}>
-                <input autoFocus type="text" className={inputCls} placeholder="Kamal Perera" value={personal.fullName} onChange={(e) => setPersonal((p) => ({ ...p, fullName: e.target.value }))} />
+                <input
+                  autoFocus
+                  type="text"
+                  className={inputCls}
+                  placeholder="Kamal Perera"
+                  value={personal.fullName}
+                  onChange={(e) =>
+                    setPersonal((p) => ({ ...p, fullName: e.target.value }))
+                  }
+                />
               </Field>
               <Field label="NIC Number" error={personalErrors.nic}>
-                <input type="text" className={inputCls} placeholder="951234567V or 199512345678" value={personal.nic} onChange={(e) => setPersonal((p) => ({ ...p, nic: e.target.value }))} />
+                <input
+                  type="text"
+                  className={inputCls}
+                  placeholder="951234567V or 199512345678"
+                  value={personal.nic}
+                  onChange={(e) =>
+                    setPersonal((p) => ({ ...p, nic: e.target.value }))
+                  }
+                />
               </Field>
               <Field label="Date of Birth" error={personalErrors.dateOfBirth}>
-                <input type="date" className={inputCls} value={personal.dateOfBirth} max={new Date().toISOString().split("T")[0]} onChange={(e) => setPersonal((p) => ({ ...p, dateOfBirth: e.target.value }))} />
+                <input
+                  type="date"
+                  className={inputCls}
+                  value={personal.dateOfBirth}
+                  max={new Date().toISOString().split("T")[0]}
+                  onChange={(e) =>
+                    setPersonal((p) => ({ ...p, dateOfBirth: e.target.value }))
+                  }
+                />
               </Field>
               <Field label="Gender" error={personalErrors.gender}>
-                <select className={selectCls} value={personal.gender} onChange={(e) => setPersonal((p) => ({ ...p, gender: e.target.value }))}>
+                <select
+                  className={selectCls}
+                  value={personal.gender}
+                  onChange={(e) =>
+                    setPersonal((p) => ({ ...p, gender: e.target.value }))
+                  }
+                >
                   <option value="">Select gender</option>
                   <option>Male</option>
                   <option>Female</option>
@@ -177,10 +219,27 @@ export default function RegisterContent({
                 </select>
               </Field>
               <Field label="Mobile Number" error={personalErrors.phone}>
-                <input type="tel" className={inputCls} placeholder="0712345678" maxLength={10} value={personal.phone} onChange={(e) => setPersonal((p) => ({ ...p, phone: e.target.value.replace(/[^\d]/g, "").slice(0, 10) }))} />
+                <input
+                  type="tel"
+                  className={inputCls}
+                  placeholder="0712345678"
+                  maxLength={10}
+                  value={personal.phone}
+                  onChange={(e) =>
+                    setPersonal((p) => ({
+                      ...p,
+                      phone: e.target.value.replace(/[^\d]/g, "").slice(0, 10),
+                    }))
+                  }
+                />
               </Field>
             </div>
-            <button onClick={() => { if (validatePersonal()) setStep("academic") }} className="mt-7 w-full rounded-xl bg-slate-800 py-3 text-sm font-semibold text-white transition-colors hover:bg-slate-700">
+            <button
+              onClick={() => {
+                if (validatePersonal()) setStep("academic")
+              }}
+              className="mt-7 w-full rounded-xl bg-slate-800 py-3 text-sm font-semibold text-white transition-colors hover:bg-slate-700"
+            >
               Continue
             </button>
           </>
@@ -190,31 +249,71 @@ export default function RegisterContent({
         {step === "academic" && (
           <>
             <div className="mb-6">
-              <button onClick={() => setStep("personal")} className="mb-4 text-xs font-medium text-slate-500 transition-colors hover:text-slate-800">← Back</button>
-              <h1 className="text-xl font-bold text-slate-900">Academic Details</h1>
-              <p className="mt-1 text-sm text-slate-500">Help us place you in the right class.</p>
+              <button
+                onClick={() => setStep("personal")}
+                className="mb-4 text-xs font-medium text-slate-500 transition-colors hover:text-slate-800"
+              >
+                ← Back
+              </button>
+              <h1 className="text-xl font-bold text-slate-900">
+                Academic Details
+              </h1>
+              <p className="mt-1 text-sm text-slate-500">
+                Help us place you in the right class.
+              </p>
             </div>
             <div className="space-y-4">
               <Field label="School / Institution" error={academicErrors.school}>
-                <input autoFocus type="text" className={inputCls} placeholder="Royal College, Colombo" value={academic.school} onChange={(e) => setAcademic((p) => ({ ...p, school: e.target.value }))} />
+                <input
+                  autoFocus
+                  type="text"
+                  className={inputCls}
+                  placeholder="Royal College, Colombo"
+                  value={academic.school}
+                  onChange={(e) =>
+                    setAcademic((p) => ({ ...p, school: e.target.value }))
+                  }
+                />
               </Field>
               <Field label="Grade / Year" error={academicErrors.grade}>
-                <select className={selectCls} value={academic.grade} onChange={(e) => setAcademic((p) => ({ ...p, grade: e.target.value }))}>
+                <select
+                  className={selectCls}
+                  value={academic.grade}
+                  onChange={(e) =>
+                    setAcademic((p) => ({ ...p, grade: e.target.value }))
+                  }
+                >
                   <option value="">Select grade</option>
-                  {GRADES.map((g) => <option key={g}>{g}</option>)}
+                  {GRADES.map((g) => (
+                    <option key={g}>{g}</option>
+                  ))}
                 </select>
               </Field>
               {needsStream && (
                 <Field label="Stream" error={academicErrors.stream}>
-                  <select className={selectCls} value={academic.stream} onChange={(e) => setAcademic((p) => ({ ...p, stream: e.target.value }))}>
+                  <select
+                    className={selectCls}
+                    value={academic.stream}
+                    onChange={(e) =>
+                      setAcademic((p) => ({ ...p, stream: e.target.value }))
+                    }
+                  >
                     <option value="">Select stream</option>
-                    {STREAMS.map((s) => <option key={s}>{s}</option>)}
+                    {STREAMS.map((s) => (
+                      <option key={s}>{s}</option>
+                    ))}
                   </select>
                 </Field>
               )}
             </div>
-            {saveError && <p className="mt-4 text-xs text-red-500">{saveError}</p>}
-            <button onClick={submit} disabled={isSaving} className="mt-7 flex w-full items-center justify-center gap-2 rounded-xl bg-slate-800 py-3 text-sm font-semibold text-white transition-colors hover:bg-slate-700 disabled:opacity-60">
+            {saveError && (
+              <p className="mt-4 text-xs text-red-500">{saveError}</p>
+            )}
+            <button
+              onClick={submit}
+              disabled={isSaving}
+              className="mt-7 flex w-full items-center justify-center gap-2 rounded-xl bg-slate-800 py-3 text-sm font-semibold text-white transition-colors hover:bg-slate-700 disabled:opacity-60"
+            >
               {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
               {isSaving ? "Creating account…" : "Create account"}
             </button>
@@ -224,9 +323,13 @@ export default function RegisterContent({
 
       {email && (
         <p className="mt-6 text-xs text-slate-400">
-          Signed in as <span className="font-medium text-slate-600">{email}</span>
+          Signed in as{" "}
+          <span className="font-medium text-slate-600">{email}</span>
           {" · "}
-          <button onClick={switchAccount} className="font-medium text-slate-700 hover:text-slate-900">
+          <button
+            onClick={switchAccount}
+            className="font-medium text-slate-700 hover:text-slate-900"
+          >
             Use a different account
           </button>
         </p>
