@@ -1,23 +1,14 @@
-import { cookies } from "next/headers"
 import { type NextRequest, NextResponse } from "next/server"
-import { adminAuth, adminDb } from "@/lib/firebase/admin"
+import { adminDb } from "@/lib/firebase/admin"
+import { getCurrentUser } from "@/lib/firebase/session"
 
-const SESSION_COOKIE = "__session"
 const ALLOWED = ["fullName", "nic", "dateOfBirth", "gender", "phone", "school", "grade", "stream"]
 const PHONE_RE = /^\+94\d{9}$/
 
 export async function POST(req: NextRequest) {
-  const cookieStore = await cookies()
-  const sessionCookie = cookieStore.get(SESSION_COOKIE)?.value
-  if (!sessionCookie) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-
-  let uid: string
-  try {
-    const decoded = await adminAuth.verifySessionCookie(sessionCookie, true)
-    uid = decoded.uid
-  } catch {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
+  const user = await getCurrentUser()
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const uid = user.uid
 
   const body = await req.json()
   const updates: Record<string, unknown> = {}

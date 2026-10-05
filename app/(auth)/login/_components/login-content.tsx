@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useState } from "react"
+import { useState, useSyncExternalStore } from "react"
 import { GraduationCap, Loader2 } from "lucide-react"
 
 import { createSession, signInWithGoogle } from "@/lib/firebase/auth"
@@ -41,6 +41,12 @@ export default function LoginContent({ redirectTo }: { redirectTo: string }) {
   const router = useRouter()
   const [isSigningIn, setIsSigningIn] = useState(false)
   const [error, setError] = useState("")
+  // Set by NavShell when a newer login on another device ended this session
+  const sessionReplaced = useSyncExternalStore(
+    () => () => {},
+    () => new URLSearchParams(window.location.search).get("reason") === "session-replaced",
+    () => false
+  )
 
   async function handleGoogleSignIn() {
     setError("")
@@ -76,6 +82,11 @@ export default function LoginContent({ redirectTo }: { redirectTo: string }) {
             Use your Google account to sign in or create a new student account.
           </p>
         </div>
+        {sessionReplaced && (
+          <p className="mb-5 rounded-xl bg-amber-50 px-4 py-3 text-xs text-amber-800">
+            You were signed out because your account was signed in on another device.
+          </p>
+        )}
         <button
           onClick={handleGoogleSignIn}
           disabled={isSigningIn}

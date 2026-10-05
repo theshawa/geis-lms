@@ -1,22 +1,12 @@
-import { cookies } from "next/headers"
 import { type NextRequest, NextResponse } from "next/server"
 import { FieldValue } from "firebase-admin/firestore"
-import { adminAuth, adminDb } from "@/lib/firebase/admin"
-
-const SESSION_COOKIE = "__session"
+import { adminDb } from "@/lib/firebase/admin"
+import { getCurrentUser } from "@/lib/firebase/session"
 
 export async function POST(req: NextRequest) {
-  const cookieStore = await cookies()
-  const sessionCookie = cookieStore.get(SESSION_COOKIE)?.value
-  if (!sessionCookie) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-
-  let uid: string
-  try {
-    const decoded = await adminAuth.verifySessionCookie(sessionCookie, true)
-    uid = decoded.uid
-  } catch {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
+  const user = await getCurrentUser()
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const uid = user.uid
 
   const { courseId, courseSlug, courseTitle, isFree, enrollmentPeriod } = await req.json()
 
