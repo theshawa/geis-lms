@@ -5,7 +5,6 @@ import { adminDb } from "@/lib/firebase/admin"
 import { getCurrentUser } from "@/lib/firebase/session"
 
 const PHONE_RE = /^\+94\d{9}$/
-const NIC_RE = /^(\d{9}[VX]|\d{12})$/
 
 // Firestore ALREADY_EXISTS gRPC status
 const ALREADY_EXISTS = 6
@@ -21,7 +20,7 @@ export async function POST(req: NextRequest) {
   if (
     !profile ||
     typeof profile.fullName !== "string" || profile.fullName.trim().length < 3 ||
-    typeof profile.nic !== "string" || !NIC_RE.test(profile.nic) ||
+    typeof profile.address !== "string" || profile.address.trim().length < 5 ||
     !profile.dateOfBirth || !profile.gender ||
     typeof profile.phone !== "string" || !PHONE_RE.test(profile.phone) ||
     !profile.school || !profile.grade
@@ -33,7 +32,7 @@ export async function POST(req: NextRequest) {
     // create() rejects if the doc exists, so a repeat submit can't overwrite a profile
     await adminDb.collection("users").doc(user.uid).create({
       fullName: profile.fullName.trim(),
-      nic: profile.nic,
+      address: profile.address.trim(),
       dateOfBirth: profile.dateOfBirth,
       gender: profile.gender,
       phone: profile.phone,

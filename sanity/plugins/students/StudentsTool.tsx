@@ -38,7 +38,7 @@ type Student = {
   uid: string
   fullName: string
   phone: string
-  nic: string
+  address: string
   school: string
   grade: string
   createdAt: string | null
@@ -121,8 +121,8 @@ function DetailsDialog({
               <Text size={1} style={{ fontVariantNumeric: "tabular-nums" }}>{student.phone || "—"}</Text>
             </Stack>
             <Stack space={2}>
-              <Label size={0} muted>NIC</Label>
-              <Text size={1}>{student.nic || "—"}</Text>
+              <Label size={0} muted>Address</Label>
+              <Text size={1}>{student.address || "—"}</Text>
             </Stack>
             <Stack space={2}>
               <Label size={0} muted>School</Label>

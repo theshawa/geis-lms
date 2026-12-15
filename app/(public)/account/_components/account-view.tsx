@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation"
 import { useState } from "react"
 import {
   BookOpen, Calendar, Check, GraduationCap,
-  Loader2, Mail, Pencil, Phone, School, Shield, User, X,
+  Loader2, Mail, MapPin, Pencil, Phone, School, User, X,
 } from "lucide-react"
 import Link from "next/link"
 import { useEnrollments, type EnrollmentStatus } from "@/app/(public)/_components/enrollments-context"
@@ -12,7 +12,7 @@ import { useEnrollments, type EnrollmentStatus } from "@/app/(public)/_component
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 type Profile = {
-  fullName?: string; nic?: string; dateOfBirth?: string; gender?: string
+  fullName?: string; address?: string; dateOfBirth?: string; gender?: string
   phone?: string; email?: string | null; school?: string; grade?: string; stream?: string | null; role?: string
 }
 
@@ -45,10 +45,6 @@ function toLocalPhone(e164?: string) {
   return e164.startsWith("+94") ? "0" + e164.slice(3) : e164
 }
 
-function isValidNIC(v: string) {
-  return /^\d{9}[VXvx]$/.test(v) || /^\d{12}$/.test(v)
-}
-
 // ── Shared input styles ───────────────────────────────────────────────────────
 
 const inputCls = "w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:border-slate-400 focus:ring-2 focus:ring-slate-100"
@@ -76,7 +72,7 @@ export default function AccountView({ profile }: { profile: Record<string, unkno
   // Personal form state
   const [pForm, setPForm] = useState({
     fullName: p.fullName ?? "",
-    nic: p.nic ?? "",
+    address: p.address ?? "",
     dateOfBirth: p.dateOfBirth ?? "",
     gender: p.gender ?? "",
     phone: toLocalPhone(p.phone),
@@ -95,7 +91,7 @@ export default function AccountView({ profile }: { profile: Record<string, unkno
   function openEdit(mode: EditMode) {
     setSaveError("")
     // Reset forms to current profile values
-    setPForm({ fullName: p.fullName ?? "", nic: p.nic ?? "", dateOfBirth: p.dateOfBirth ?? "", gender: p.gender ?? "", phone: toLocalPhone(p.phone) })
+    setPForm({ fullName: p.fullName ?? "", address: p.address ?? "", dateOfBirth: p.dateOfBirth ?? "", gender: p.gender ?? "", phone: toLocalPhone(p.phone) })
     setAForm({ school: p.school ?? "", grade: p.grade ?? "", stream: p.stream ?? "" })
     setEditMode(mode)
   }
@@ -111,7 +107,7 @@ export default function AccountView({ profile }: { profile: Record<string, unkno
   async function savePersonal() {
     const errs: Partial<typeof pForm> = {}
     if (!pForm.fullName.trim() || pForm.fullName.trim().length < 3) errs.fullName = "At least 3 characters."
-    if (!isValidNIC(pForm.nic.trim())) errs.nic = "Invalid NIC format."
+    if (pForm.address.trim().length < 5) errs.address = "At least 5 characters."
     if (!pForm.dateOfBirth) errs.dateOfBirth = "Required."
     if (!pForm.gender) errs.gender = "Required."
     const phoneDigits = pForm.phone.replace(/\D/g, "")
@@ -127,7 +123,7 @@ export default function AccountView({ profile }: { profile: Record<string, unkno
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...pForm,
-          nic: pForm.nic.trim().toUpperCase(),
+          address: pForm.address.trim(),
           fullName: pForm.fullName.trim(),
           phone: `+94${pForm.phone.replace(/\D/g, "").slice(1)}`,
         }),
@@ -212,9 +208,9 @@ export default function AccountView({ profile }: { profile: Record<string, unkno
                       <input type="text" className={inputCls} value={pForm.fullName}
                         onChange={(e) => setPForm((f) => ({ ...f, fullName: e.target.value }))} />
                     </FormField>
-                    <FormField label="NIC Number" error={pErrors.nic}>
-                      <input type="text" className={inputCls} placeholder="951234567V or 199512345678" value={pForm.nic}
-                        onChange={(e) => setPForm((f) => ({ ...f, nic: e.target.value }))} />
+                    <FormField label="Address" error={pErrors.address}>
+                      <input type="text" className={inputCls} autoComplete="street-address" placeholder="No. 25, Temple Road, Colombo 05" value={pForm.address}
+                        onChange={(e) => setPForm((f) => ({ ...f, address: e.target.value }))} />
                     </FormField>
                     <FormField label="Date of Birth" error={pErrors.dateOfBirth}>
                       <input type="date" className={inputCls} value={pForm.dateOfBirth}
@@ -250,7 +246,7 @@ export default function AccountView({ profile }: { profile: Record<string, unkno
               ) : (
                 <ul className="divide-y divide-slate-100">
                   <InfoRow icon={<User className="h-4 w-4" />} label="Full Name" value={p.fullName} />
-                  <InfoRow icon={<Shield className="h-4 w-4" />} label="NIC" value={p.nic} />
+                  <InfoRow icon={<MapPin className="h-4 w-4" />} label="Address" value={p.address} />
                   <InfoRow icon={<Calendar className="h-4 w-4" />} label="Date of Birth" value={formatDate(p.dateOfBirth)} />
                   <InfoRow icon={<User className="h-4 w-4" />} label="Gender" value={p.gender} />
                   <InfoRow icon={<Phone className="h-4 w-4" />} label="Phone" value={formatPhone(p.phone)} />

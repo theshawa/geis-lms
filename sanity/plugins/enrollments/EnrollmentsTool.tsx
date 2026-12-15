@@ -39,7 +39,7 @@ export interface EnrollmentRecord {
   studentId: string
   studentName: string
   studentPhone: string
-  studentNIC: string
+  studentAddress?: string
   studentSchool: string
   studentGrade: string
   courseId: string
@@ -117,7 +117,7 @@ function DetailDialog({ row, onClose }: { row: EnrollmentRecord; onClose: () => 
           <Stack space={2}>
             <Label size={0} muted>Student</Label>
             <Text size={1} weight="semibold">{row.studentName}</Text>
-            <Text size={0} muted>{row.studentPhone} · {row.studentNIC}</Text>
+            <Text size={0} muted>{[row.studentPhone, row.studentAddress].filter(Boolean).join(" · ")}</Text>
             <Text size={0} muted>{row.studentSchool} · {row.studentGrade}</Text>
           </Stack>
 
