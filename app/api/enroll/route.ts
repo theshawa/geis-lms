@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
     enrollmentPeriod: enrollmentPeriod ?? null,
     studentName: profile.fullName ?? "",
     studentPhone: profile.phone ?? "",
-    studentNIC: profile.nic ?? "",
+    studentAddress: profile.address ?? "",
     studentSchool: profile.school ?? "",
     studentGrade: profile.grade ?? "",
     status: isFree ? "active" : "pending",

@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from "next/server"
 import { adminDb } from "@/lib/firebase/admin"
 import { getCurrentUser } from "@/lib/firebase/session"
 
-const ALLOWED = ["fullName", "nic", "dateOfBirth", "gender", "phone", "school", "grade", "stream"]
+const ALLOWED = ["fullName", "address", "dateOfBirth", "gender", "phone", "school", "grade", "stream"]
 const PHONE_RE = /^\+94\d{9}$/
 
 export async function POST(req: NextRequest) {

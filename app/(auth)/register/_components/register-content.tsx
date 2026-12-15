@@ -16,16 +16,12 @@ const AL_GRADES = new Set(["Grade 12 (A/L — 1st Year)", "Grade 13 (A/L — 2nd
 const STREAMS = ["Science", "Commerce", "Arts", "Technology"]
 
 type Step = "personal" | "academic"
-type PersonalInfo = { fullName: string; nic: string; dateOfBirth: string; gender: string; phone: string }
+type PersonalInfo = { fullName: string; address: string; dateOfBirth: string; gender: string; phone: string }
 type AcademicInfo = { school: string; grade: string; stream: string }
 
 const STEP_LABELS: Record<Step, string> = {
   personal: "Personal Details",
   academic: "Academic Details",
-}
-
-function isValidNIC(v: string) {
-  return /^\d{9}[VXvx]$/.test(v) || /^\d{12}$/.test(v)
 }
 
 const inputCls = "w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:border-slate-400 focus:ring-2 focus:ring-slate-100"
@@ -53,7 +49,7 @@ export default function RegisterContent({
   const router = useRouter()
   const [step, setStep] = useState<Step>("personal")
 
-  const [personal, setPersonal] = useState<PersonalInfo>({ fullName: defaultName, nic: "", dateOfBirth: "", gender: "", phone: "" })
+  const [personal, setPersonal] = useState<PersonalInfo>({ fullName: defaultName, address: "", dateOfBirth: "", gender: "", phone: "" })
   const [academic, setAcademic] = useState<AcademicInfo>({ school: "", grade: "", stream: "" })
   const [personalErrors, setPersonalErrors] = useState<Partial<PersonalInfo>>({})
   const [academicErrors, setAcademicErrors] = useState<Partial<AcademicInfo>>({})
@@ -69,8 +65,7 @@ export default function RegisterContent({
     const errs: Partial<PersonalInfo> = {}
     if (!personal.fullName.trim() || personal.fullName.trim().length < 3)
       errs.fullName = "Full name must be at least 3 characters."
-    if (!isValidNIC(personal.nic.trim()))
-      errs.nic = "Enter a valid NIC (e.g. 951234567V or 199512345678)."
+    if (personal.address.trim().length < 5) errs.address = "Address must be at least 5 characters."
     if (!personal.dateOfBirth) errs.dateOfBirth = "Date of birth is required."
     if (!personal.gender) errs.gender = "Please select a gender."
     if (phoneDigits.length !== 10 || !phoneDigits.startsWith("0"))
@@ -99,7 +94,7 @@ export default function RegisterContent({
         body: JSON.stringify({
           profile: {
             fullName: personal.fullName.trim(),
-            nic: personal.nic.trim().toUpperCase(),
+            address: personal.address.trim(),
             dateOfBirth: personal.dateOfBirth,
             gender: personal.gender,
             phone: `+94${phoneDigits.slice(1)}`,
@@ -182,14 +177,15 @@ export default function RegisterContent({
                   }
                 />
               </Field>
-              <Field label="NIC Number" error={personalErrors.nic}>
+              <Field label="Address" error={personalErrors.address}>
                 <input
                   type="text"
                   className={inputCls}
-                  placeholder="951234567V or 199512345678"
-                  value={personal.nic}
+                  autoComplete="street-address"
+                  placeholder="No. 25, Temple Road, Colombo 05"
+                  value={personal.address}
                   onChange={(e) =>
-                    setPersonal((p) => ({ ...p, nic: e.target.value }))
+                    setPersonal((p) => ({ ...p, address: e.target.value }))
                   }
                 />
               </Field>

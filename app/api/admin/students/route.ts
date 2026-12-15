@@ -53,7 +53,7 @@ export async function GET() {
       uid: doc.id,
       fullName: (d.fullName as string) ?? "",
       phone: (d.phone as string) ?? "",
-      nic: (d.nic as string) ?? "",
+      address: (d.address as string) ?? "",
       school: (d.school as string) ?? "",
       grade: (d.grade as string) ?? "",
       status: (d.status as string) ?? "active",
