@@ -1,8 +1,8 @@
 import { createHash } from "crypto"
-import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 import { notFound } from "next/navigation"
-import { adminAuth, adminDb } from "@/lib/firebase/admin"
+import { adminDb } from "@/lib/firebase/admin"
+import { getCurrentUser } from "@/lib/firebase/session"
 import { client } from "@/sanity/lib/client"
 import { courseWatchQuery } from "@/sanity/lib/queries"
 import CourseWatchView from "./_components/course-watch-view"
@@ -87,22 +87,12 @@ export default async function WatchPage({
   const { lesson: lessonParam } = await searchParams
 
   // 1. Verify session
-  const cookieStore = await cookies()
-  const sessionCookie = cookieStore.get("__session")?.value
-
-  if (!sessionCookie) {
-    redirect(`/login?redirect=/courses/${category}/${slug}/watch`)
+  const user = await getCurrentUser()
+  if (!user) {
+    redirect(`/login?from=${encodeURIComponent(`/courses/${category}/${slug}/watch`)}`)
   }
-
-  let uid: string
-  let userEmail: string
-  try {
-    const decoded = await adminAuth.verifySessionCookie(sessionCookie, true)
-    uid       = decoded.uid
-    userEmail = decoded.email ?? "student"
-  } catch {
-    redirect(`/login?redirect=/courses/${category}/${slug}/watch`)
-  }
+  const uid       = user.uid
+  const userEmail = user.email ?? "student"
 
   // 2. Fetch course from Sanity
   const course = await client.fetch<WatchCourse | null>(courseWatchQuery, { slug })

@@ -1,22 +1,12 @@
-import { cookies } from "next/headers"
 import { NextResponse } from "next/server"
 import { Timestamp } from "firebase-admin/firestore"
-import { adminAuth, adminDb } from "@/lib/firebase/admin"
-
-const SESSION_COOKIE = "__session"
+import { adminDb } from "@/lib/firebase/admin"
+import { getCurrentUser } from "@/lib/firebase/session"
 
 export async function GET() {
-  const cookieStore = await cookies()
-  const sessionCookie = cookieStore.get(SESSION_COOKIE)?.value
-  if (!sessionCookie) return NextResponse.json({ enrollments: [] })
-
-  let uid: string
-  try {
-    const decoded = await adminAuth.verifySessionCookie(sessionCookie, true)
-    uid = decoded.uid
-  } catch {
-    return NextResponse.json({ enrollments: [] })
-  }
+  const user = await getCurrentUser()
+  if (!user) return NextResponse.json({ enrollments: [] })
+  const uid = user.uid
 
   const snap = await adminDb
     .collection("enrollments")

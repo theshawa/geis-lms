@@ -1,8 +1,8 @@
 import { createHash } from "crypto"
-import { cookies } from "next/headers"
 import { type NextRequest, NextResponse } from "next/server"
 import { groq } from "next-sanity"
-import { adminAuth, adminDb } from "@/lib/firebase/admin"
+import { adminDb } from "@/lib/firebase/admin"
+import { getCurrentUser } from "@/lib/firebase/session"
 import { client } from "@/sanity/lib/client"
 
 // ── Types (exported for use in the client component) ───────────────────────
@@ -103,19 +103,11 @@ export async function GET(
   const { courseId } = await params
 
   // 1. Verify session
-  const cookieStore = await cookies()
-  const sessionCookie = cookieStore.get("__session")?.value
-  if (!sessionCookie) {
+  const user = await getCurrentUser()
+  if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
-
-  let uid: string
-  try {
-    const decoded = await adminAuth.verifySessionCookie(sessionCookie, true)
-    uid = decoded.uid
-  } catch {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
+  const uid = user.uid
 
   // 2. Check active enrollment
   const enrollSnap = await adminDb

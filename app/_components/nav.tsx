@@ -80,18 +80,26 @@ export default function Nav({
       >
         {/* Logo */}
         <Link href="/" className="flex shrink-0 items-center gap-2.5">
-          <div className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${light ? "bg-slate-900" : "bg-white/20"}`}>
+          <div
+            className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${light ? "bg-slate-900" : "bg-white/20"}`}
+          >
             <GraduationCap className="h-5 w-5 text-white" />
           </div>
-          <span className={`text-base font-bold tracking-tight transition-colors ${light ? "text-slate-900" : "text-white"}`}>
-            John Doe
+          <span
+            className={`text-base font-bold tracking-tight transition-colors ${light ? "text-slate-900" : "text-white"}`}
+          >
+            GEIS Online School
           </span>
         </Link>
 
         {/* Nav links */}
         <nav className="hidden items-center gap-0.5 md:flex">
           {visible.map((cat) => (
-            <Link key={cat._id} href={`/courses/${cat.slug}`} className={linkCls}>
+            <Link
+              key={cat._id}
+              href={`/courses/${cat.slug}`}
+              className={linkCls}
+            >
               {cat.title}
             </Link>
           ))}
@@ -103,10 +111,12 @@ export default function Nav({
                 className={`flex items-center gap-1 ${linkCls}`}
               >
                 More
-                <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-150 ${open ? "rotate-180" : ""}`} />
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform duration-150 ${open ? "rotate-180" : ""}`}
+                />
               </button>
               {open && (
-                <div className="absolute left-0 top-full mt-2 min-w-48 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                <div className="absolute top-full left-0 mt-2 min-w-48 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                   {hidden.map((cat) => (
                     <Link
                       key={cat._id}
@@ -122,7 +132,9 @@ export default function Nav({
             </div>
           )}
 
-          <Link href="/schedule" className={linkCls}>Class Schedule</Link>
+          <Link href="/schedule" className={linkCls}>
+            Class Schedule
+          </Link>
         </nav>
 
         {/* Auth area */}
@@ -153,15 +165,19 @@ export default function Nav({
                     : "text-slate-300 hover:bg-white/10 hover:text-white"
                 }`}
               >
-                <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${light ? "bg-slate-200 text-slate-700" : "bg-white/20 text-white"}`}>
+                <span
+                  className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${light ? "bg-slate-200 text-slate-700" : "bg-white/20 text-white"}`}
+                >
                   <User className="h-3.5 w-3.5" />
                 </span>
                 My Account
-                <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-150 ${accountOpen ? "rotate-180" : ""}`} />
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform duration-150 ${accountOpen ? "rotate-180" : ""}`}
+                />
               </button>
 
               {accountOpen && (
-                <div className="absolute right-0 top-full mt-2 min-w-44 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                <div className="absolute top-full right-0 mt-2 min-w-44 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                   <Link
                     href="/account"
                     onClick={() => setAccountOpen(false)}
