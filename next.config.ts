@@ -2,11 +2,9 @@ import type { NextConfig } from "next"
 
 const nextConfig: NextConfig = {
   images: {
-    remotePatterns: [
-      { protocol: "https", hostname: "cdn.sanity.io" },
-      { protocol: "https", hostname: "*.b-cdn.net" },
-      { protocol: "https", hostname: "vz-*.b-cdn.net" },
-    ],
+    // Disable the Next.js image optimizer entirely (images are served as-is;
+    // Sanity's CDN already handles resizing via urlFor()).
+    unoptimized: true,
   },
 }
 

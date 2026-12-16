@@ -185,8 +185,8 @@ export default function AccountView({ profile }: { profile: Record<string, unkno
           </div>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-3">
-          <div className="space-y-6 lg:col-span-2">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.714fr)]">
+          <div className="space-y-6">
             {/* ── Personal Info ── */}
             <section className="rounded-2xl border border-slate-200 bg-white">
               <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
@@ -349,9 +349,18 @@ export default function AccountView({ profile }: { profile: Record<string, unkno
                     return (
                       <li key={e.id} className="px-6 py-4">
                         <div className="flex items-start justify-between gap-3">
-                          <p className="text-sm font-semibold leading-snug text-slate-800">
-                            {e.courseTitle || "Course"}
-                          </p>
+                          {e.categorySlug && e.courseSlug ? (
+                            <Link
+                              href={`/courses/${e.categorySlug}/${e.courseSlug}`}
+                              className="text-sm font-semibold leading-snug text-slate-800 underline-offset-4 transition-colors hover:text-slate-800 hover:underline"
+                            >
+                              {e.courseTitle || "Course"}
+                            </Link>
+                          ) : (
+                            <p className="text-sm font-semibold leading-snug text-slate-800">
+                              {e.courseTitle || "Course"}
+                            </p>
+                          )}
                           <span className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold ${cfg.cls}`}>
                             {cfg.label}
                           </span>

@@ -16,6 +16,7 @@ export type UserEnrollment = {
   courseId: string
   courseTitle: string
   courseSlug: string
+  categorySlug?: string
   status: EnrollmentStatus
   requestedAt: string | null
   expiresAt: string | null

@@ -1,4 +1,3 @@
-import { createHash } from "crypto"
 import { type NextRequest, NextResponse } from "next/server"
 import { groq } from "next-sanity"
 import { adminDb } from "@/lib/firebase/admin"
@@ -8,17 +7,12 @@ import { client } from "@/sanity/lib/client"
 // ── Types (exported for use in the client component) ───────────────────────
 
 export type ContentMaterial = {
-  _type: "bunnyVideo" | "video" | "fileDocument" | "externalLink"
+  _type: "video" | "fileDocument" | "externalLink"
   _key: string
   title?: string
-  // bunnyVideo
   duration?: number
-  signedEmbedUrl?: string
   notes?: unknown[]
-  videoId?: string
-  libraryId?: number
-  processingStatus?: string
-  // video (URL)
+  // externalLink
   url?: string
   // file
   file?: { url?: string; mimeType?: string; extension?: string }
@@ -41,30 +35,6 @@ export type ContentModule = {
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
-function signedBunnyEmbedUrl(videoId: string, libraryId: string | number): string {
-  const securityKey = process.env.BUNNY_STREAM_SECURITY_KEY ?? ""
-  const expires     = Math.floor(Date.now() / 1000) + 7200 // 2 hours
-
-  const params = new URLSearchParams({
-    autoplay:   "false",
-    loop:       "false",
-    muted:      "false",
-    preload:    "true",
-    responsive: "true",
-    download:   "false",
-  })
-
-  if (securityKey) {
-    const token = createHash("sha256")
-      .update(securityKey + videoId + expires)
-      .digest("hex")
-    params.set("token", token)
-    params.set("expires", String(expires))
-  }
-
-  return `https://iframe.mediadelivery.net/embed/${libraryId}/${videoId}?${params.toString()}`
-}
-
 const courseContentQuery = groq`
   *[_type == "course" && _id == $id && isPublished == true][0] {
     _id,
@@ -81,11 +51,8 @@ const courseContentQuery = groq`
           _key,
           title,
           duration,
-          videoId,
-          libraryId,
-          processingStatus,
           notes,
-          url,
+          "url": select(_type == "video" => null, url),
           "file": file.asset->{ url, mimeType, extension },
           description
         }
@@ -139,19 +106,7 @@ export async function GET(
     return NextResponse.json({ error: "Course not found" }, { status: 404 })
   }
 
-  // 4. Inject signed Bunny embed URLs
-  const modules: ContentModule[] = (course.modules ?? []).map((mod) => ({
-    ...mod,
-    lessons: (mod.lessons ?? []).map((lesson) => ({
-      ...lesson,
-      materials: (lesson.materials ?? []).map((mat) => {
-        if (mat._type === "bunnyVideo" && mat.videoId && mat.libraryId) {
-          return { ...mat, signedEmbedUrl: signedBunnyEmbedUrl(mat.videoId, mat.libraryId) }
-        }
-        return mat
-      }),
-    })),
-  }))
-
-  return NextResponse.json({ modules })
+  // Video URLs are never selected (see query); the player fetches the video ID
+  // from /api/courses/[courseId]/videos/[materialKey] after an access check.
+  return NextResponse.json({ modules: course.modules ?? [] })
 }

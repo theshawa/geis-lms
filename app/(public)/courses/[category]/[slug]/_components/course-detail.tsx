@@ -1,7 +1,6 @@
 "use client"
 
 import { useRef, useState } from "react"
-import Image from "next/image"
 import Link from "next/link"
 import { PortableText, type PortableTextComponents } from "@portabletext/react"
 import { BookOpen, CheckCircle, ChevronRight, Clock, Layers, PlayCircle, Timer } from "lucide-react"
@@ -133,7 +132,7 @@ export default function CourseDetail({ course }: { course: Course }) {
       <EnrollModal course={modalCourse} isOpen={enrollOpen} onClose={() => setEnrollOpen(false)} />
 
       {/* ── Hero ──────────────────────────────────────────────── */}
-      <section className="bg-slate-800">
+      <section className="bg-gradient-to-br from-slate-800 via-slate-900 to-[#001741]">
         <div className="mx-auto max-w-7xl px-4 pb-12 pt-36 sm:px-6 lg:px-8 lg:pb-16 lg:pt-40">
           {/* Breadcrumb */}
           <nav className="mb-6 flex items-center gap-1.5 text-xs text-slate-500">
@@ -226,13 +225,12 @@ export default function CourseDetail({ course }: { course: Course }) {
             {/* Right: poster */}
             <div className="relative aspect-video overflow-hidden rounded-2xl bg-slate-700">
               {course.poster ? (
-                <Image
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
                   src={urlFor(course.poster).width(800).height(450).fit("crop").url()}
                   alt={course.title ?? ""}
-                  fill
-                  sizes="(max-width: 1024px) 100vw, 50vw"
-                  className="object-cover"
-                  priority
+                  fetchPriority="high"
+                  className="absolute inset-0 h-full w-full object-cover"
                 />
               ) : (
                 <div className="flex h-full items-center justify-center">
@@ -360,7 +358,7 @@ export default function CourseDetail({ course }: { course: Course }) {
 
             {/* Bottom CTA — only in About tab for non-enrolled */}
             {!isActive && (
-              <section className="rounded-2xl bg-slate-800 px-8 py-12 text-center">
+              <section className="rounded-2xl bg-gradient-to-br from-slate-800 via-slate-900 to-[#001741] px-8 py-12 text-center">
                 <p className="text-xs font-semibold uppercase tracking-widest text-slate-500">Ready to begin?</p>
                 <h2 className="mt-3 text-3xl font-bold tracking-tight text-white">{course.title}</h2>
                 <div className="mt-6">

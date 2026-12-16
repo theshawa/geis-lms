@@ -2,10 +2,11 @@
 
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { ChevronDown, GraduationCap, LogOut, User } from "lucide-react"
+import { ChevronDown, LogOut, User } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import type { User as FirebaseUser } from "firebase/auth"
 import { signOutUser } from "@/lib/firebase/auth"
+import BrandLogo from "@/components/brand-logo"
 
 export type NavCategory = {
   _id: string
@@ -79,17 +80,8 @@ export default function Nav({
         }`}
       >
         {/* Logo */}
-        <Link href="/" className="flex shrink-0 items-center gap-2.5">
-          <div
-            className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${light ? "bg-slate-900" : "bg-white/20"}`}
-          >
-            <GraduationCap className="h-5 w-5 text-white" />
-          </div>
-          <span
-            className={`text-base font-bold tracking-tight transition-colors ${light ? "text-slate-900" : "text-white"}`}
-          >
-            GEIS Online School
-          </span>
+        <Link href="/" className="flex shrink-0 items-center" aria-label="GEIS Online School home">
+          <BrandLogo size="sm" tone={light ? "dark" : "light"} />
         </Link>
 
         {/* Nav links */}
@@ -150,7 +142,7 @@ export default function Nav({
               </Link>
               <Link
                 href="/register"
-                className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${light ? "bg-slate-900 text-white hover:bg-slate-700" : "bg-white text-slate-900 hover:bg-slate-100"}`}
+                className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${"bg-gold-400 text-slate-900 hover:bg-gold-300"}`}
               >
                 Register
               </Link>

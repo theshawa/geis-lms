@@ -23,6 +23,9 @@ export default defineConfig({
   dataset,
   schema,
   document: {
+    // Class Schedule is a singleton: hide it from the global "new document" menu
+    newDocumentOptions: (prev, {creationContext}) =>
+      creationContext.type === 'global' ? prev.filter((t) => t.templateId !== 'classSchedule') : prev,
     actions: (prev, context) => {
       if (context.schemaType !== 'course') return prev
       return prev.map((action) => {

@@ -3,9 +3,10 @@
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
-import { GraduationCap, Loader2 } from "lucide-react"
+import { Loader2 } from "lucide-react"
 
 import { signOutUser } from "@/lib/firebase/auth"
+import BrandLogo from "@/components/brand-logo"
 
 const GRADES = [
   "Grade 6", "Grade 7", "Grade 8", "Grade 9", "Grade 10",
@@ -127,13 +128,8 @@ export default function RegisterContent({
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 py-16">
-      <Link href="/" className="mb-10 flex items-center gap-2.5">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-800">
-          <GraduationCap className="h-6 w-6 text-white" />
-        </div>
-        <span className="text-xl font-bold tracking-tight text-slate-900">
-          GEIS Online School
-        </span>
+      <Link href="/" className="mb-10" aria-label="GEIS Online School home">
+        <BrandLogo size="lg" />
       </Link>
 
       <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8">

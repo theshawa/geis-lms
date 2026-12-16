@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react"
 import { auth } from "@/lib/firebase/client"
+import YouTubePlayer from "@/components/youtube-player"
+import ContentProtection from "@/components/content-protection"
 import { ChevronDown, ExternalLink, FileDown, FileText, Loader2, PlayCircle } from "lucide-react"
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -9,16 +11,13 @@ import { ChevronDown, ExternalLink, FileDown, FileText, Loader2, PlayCircle } fr
 type PtBlock = { _type: string; children?: { text?: string }[] }
 
 type Material = {
-  _type: "bunnyVideo" | "video" | "fileDocument" | "externalLink"
+  _type: "video" | "fileDocument" | "externalLink"
   _key: string
   title?: string
-  // bunnyVideo / video
+  // video
   duration?: number
-  signedEmbedUrl?: string
   notes?: PtBlock[]
-  videoId?: string
-  processingStatus?: string
-  // video URL / externalLink
+  // externalLink
   url?: string
   // fileDocument
   file?: { url?: string; mimeType?: string; extension?: string }
@@ -59,7 +58,6 @@ function ptToText(blocks?: PtBlock[]): string {
 
 function materialTypeLabel(type: Material["_type"]) {
   switch (type) {
-    case "bunnyVideo":   return "Video"
     case "video":        return "Video"
     case "fileDocument": return "File"
     case "externalLink": return "Link"
@@ -68,7 +66,6 @@ function materialTypeLabel(type: Material["_type"]) {
 
 function materialIcon(type: Material["_type"]) {
   switch (type) {
-    case "bunnyVideo":
     case "video":
       return <PlayCircle className="h-4 w-4" />
     case "fileDocument":
@@ -78,108 +75,11 @@ function materialIcon(type: Material["_type"]) {
   }
 }
 
-// ── Watermark overlay ──────────────────────────────────────────────────────
-
-function Watermark({ email }: { email: string }) {
-  return (
-    <>
-      <style>{`
-        @keyframes wm-drift {
-          0%   { transform: translate(0, 0) rotate(-25deg); }
-          25%  { transform: translate(6px, -8px) rotate(-25deg); }
-          50%  { transform: translate(-4px, 5px) rotate(-25deg); }
-          75%  { transform: translate(8px, 3px) rotate(-25deg); }
-          100% { transform: translate(0, 0) rotate(-25deg); }
-        }
-      `}</style>
-      <div
-        aria-hidden
-        style={{
-          position: "absolute", inset: 0, pointerEvents: "none", zIndex: 10,
-          display: "flex", alignItems: "center", justifyContent: "center",
-          overflow: "hidden",
-        }}
-      >
-        <span style={{
-          color: "#fff", opacity: 0.13,
-          fontSize: "clamp(11px, 1.5vw, 18px)", fontWeight: 600,
-          letterSpacing: "0.05em", fontFamily: "monospace",
-          userSelect: "none", whiteSpace: "nowrap",
-          animation: "wm-drift 9s ease-in-out infinite",
-          transform: "rotate(-25deg)",
-        }}>
-          {email}
-        </span>
-      </div>
-    </>
-  )
-}
-
 // ── Material content (viewer only, no card wrapper) ────────────────────────
 
-function MaterialContent({ material, userEmail }: { material: Material; userEmail: string }) {
-  if (material._type === "bunnyVideo") {
-    if (material.processingStatus === "error") {
-      return (
-        <div className="flex h-36 items-center justify-center rounded-lg border border-red-100 bg-red-50">
-          <p className="text-sm text-red-500">Video processing failed. Please contact support.</p>
-        </div>
-      )
-    }
-    if (!material.signedEmbedUrl || material.processingStatus === "processing") {
-      return (
-        <div className="flex h-36 flex-col items-center justify-center gap-3 rounded-lg border border-slate-200 bg-slate-50">
-          <div className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 border-t-slate-600" />
-          <p className="text-sm text-slate-500">Video is still processing — check back shortly.</p>
-        </div>
-      )
-    }
-    return (
-      <div
-        className="relative overflow-hidden rounded-lg bg-black"
-        style={{ aspectRatio: "16/9" }}
-        onContextMenu={(e) => e.preventDefault()}
-      >
-        <iframe
-          src={material.signedEmbedUrl}
-          title={material.title ?? "Video"}
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-          allowFullScreen
-          className="absolute inset-0 h-full w-full"
-        />
-        <Watermark email={userEmail} />
-      </div>
-    )
-  }
-
-  if (material._type === "video" && material.url) {
-    const embedUrl = (() => {
-      const yt = material.url!.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([^&?/]+)/)
-      if (yt) return `https://www.youtube.com/embed/${yt[1]}`
-      const vimeo = material.url!.match(/vimeo\.com\/(\d+)/)
-      if (vimeo) return `https://player.vimeo.com/video/${vimeo[1]}`
-      return null
-    })()
-    return (
-      <div
-        className="relative overflow-hidden rounded-lg bg-black"
-        style={{ aspectRatio: "16/9" }}
-        onContextMenu={(e) => e.preventDefault()}
-      >
-        {embedUrl ? (
-          <iframe
-            src={embedUrl}
-            title={material.title ?? "Video"}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-            className="absolute inset-0 h-full w-full"
-          />
-        ) : (
-          <video src={material.url} controls className="absolute inset-0 h-full w-full" controlsList="nodownload" />
-        )}
-        <Watermark email={userEmail} />
-      </div>
-    )
+function MaterialContent({ material, userEmail, courseId }: { material: Material; userEmail: string; courseId: string }) {
+  if (material._type === "video") {
+    return <YouTubePlayer key={material._key} courseId={courseId} materialKey={material._key} title={material.title} userEmail={userEmail} />
   }
 
   if (material._type === "fileDocument" && material.file?.url) {
@@ -232,7 +132,7 @@ function MaterialContent({ material, userEmail }: { material: Material; userEmai
 
 // ── Material card ──────────────────────────────────────────────────────────
 
-function MaterialCard({ material, index, userEmail }: { material: Material; index: number; userEmail: string }) {
+function MaterialCard({ material, index, userEmail, courseId }: { material: Material; index: number; userEmail: string; courseId: string }) {
   const notes       = ptToText(material.notes)
   const description = material.description ?? ""
   const hasFooter   = !!(notes || description)
@@ -259,7 +159,7 @@ function MaterialCard({ material, index, userEmail }: { material: Material; inde
 
       {/* Content */}
       <div className="p-4">
-        <MaterialContent material={material} userEmail={userEmail} />
+        <MaterialContent material={material} userEmail={userEmail} courseId={courseId} />
       </div>
 
       {/* Notes / description */}
@@ -283,11 +183,13 @@ function LessonItem({
   index,
   defaultOpen,
   userEmail,
+  courseId,
 }: {
   lesson: Lesson
   index: number
   defaultOpen: boolean
   userEmail: string
+  courseId: string
 }) {
   const [open, setOpen] = useState(defaultOpen)
   const materials       = lesson.materials ?? []
@@ -334,7 +236,7 @@ function LessonItem({
           ) : (
             <div className="space-y-3">
               {materials.map((mat, mi) => (
-                <MaterialCard key={mat._key} material={mat} index={mi} userEmail={userEmail} />
+                <MaterialCard key={mat._key} material={mat} index={mi} userEmail={userEmail} courseId={courseId} />
               ))}
             </div>
           )}
@@ -408,6 +310,7 @@ export default function CourseContentSection({ courseId }: { courseId: string })
   }
 
   return (
+    <ContentProtection>
     <div className="space-y-6" id="course-content">
       {modules.map((mod, mi) => {
         const isOpen  = openModules.has(mod._key)
@@ -449,6 +352,7 @@ export default function CourseContentSection({ courseId }: { courseId: string })
                       index={li}
                       defaultOpen={mi === 0 && li === 0}
                       userEmail={userEmail}
+                      courseId={courseId}
                     />
                   ))
                 )}
@@ -458,5 +362,6 @@ export default function CourseContentSection({ courseId }: { courseId: string })
         )
       })}
     </div>
+    </ContentProtection>
   )
 }

@@ -1,4 +1,3 @@
-import { createHash } from "crypto"
 import { redirect } from "next/navigation"
 import { notFound } from "next/navigation"
 import { adminDb } from "@/lib/firebase/admin"
@@ -10,17 +9,11 @@ import CourseWatchView from "./_components/course-watch-view"
 // ── Types ─────────────────────────────────────────────────────────────────
 
 export type WatchMaterial = {
-  _type: "bunnyVideo" | "video" | "pdf" | "worksheet"
+  _type: "video" | "pdf" | "worksheet"
   _key: string
   title?: string
   duration?: number
-  // bunnyVideo
-  videoId?: string
-  libraryId?: number
-  signedEmbedUrl?: string   // injected server-side
   notes?: unknown[]
-  // legacy video
-  url?: string
   // pdf / worksheet
   file?: { url?: string }
   description?: unknown[]
@@ -47,29 +40,6 @@ export type WatchCourse = {
   isFree?: boolean
   enrollmentPeriod?: number
   modules?: WatchModule[]
-}
-
-// ── Signed Bunny embed URL ──────────────────────────────────────────────────
-
-function signedBunnyEmbedUrl(videoId: string, libraryId: string | number): string {
-  const securityKey = process.env.BUNNY_STREAM_SECURITY_KEY ?? ""
-  const expires     = Math.floor(Date.now() / 1000) + 7200 // 2 hours
-
-  const token = securityKey
-    ? createHash("sha256").update(securityKey + videoId + expires).digest("hex")
-    : ""
-
-  const params = new URLSearchParams({
-    autoplay:    "false",
-    loop:        "false",
-    muted:       "false",
-    preload:     "true",
-    responsive:  "true",
-    download:    "false",
-    ...(token ? { token: token, expires: String(expires) } : {}),
-  })
-
-  return `https://iframe.mediadelivery.net/embed/${libraryId}/${videoId}?${params.toString()}`
 }
 
 // ── Page ───────────────────────────────────────────────────────────────────
@@ -135,24 +105,10 @@ export default async function WatchPage({
     }
   }
 
-  // 4. Inject signed Bunny embed URLs into all materials
-  const modules: WatchModule[] = (course.modules ?? []).map((mod) => ({
-    ...mod,
-    lessons: (mod.lessons ?? []).map((lesson) => ({
-      ...lesson,
-      materials: (lesson.materials ?? []).map((mat) => {
-        if (mat._type === "bunnyVideo" && mat.videoId && mat.libraryId) {
-          return {
-            ...mat,
-            signedEmbedUrl: signedBunnyEmbedUrl(mat.videoId, mat.libraryId),
-          }
-        }
-        return mat
-      }),
-    })),
-  }))
-
-  const enrichedCourse: WatchCourse = { ...course, modules }
+  // Video URLs are never selected by the query; the player fetches the video ID
+  // from an access-checked endpoint (/api/courses/[courseId]/videos/[materialKey]).
+  const modules: WatchModule[] = course.modules ?? []
+  const enrichedCourse: WatchCourse = course
 
   // 5. Determine initial lesson
   const allLessons = modules.flatMap((m) => m.lessons ?? [])
