@@ -1,5 +1,6 @@
 import Link from "next/link"
-import { GraduationCap, Mail, MapPin, Phone } from "lucide-react"
+import { Mail, MapPin, Phone } from "lucide-react"
+import BrandLogo from "@/components/brand-logo"
 
 function FacebookIcon() {
   return (
@@ -61,18 +62,8 @@ export default function Footer() {
         <div className="grid grid-cols-1 gap-12 sm:grid-cols-2 lg:grid-cols-4">
           {/* Brand */}
           <div className="sm:col-span-2 lg:col-span-1">
-            <Link href="/" className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-900">
-                <GraduationCap className="h-5 w-5 text-white" />
-              </div>
-              <div>
-                <span className="block text-sm leading-tight font-bold text-slate-900">
-                  GEIS Online School
-                </span>
-                <span className="block text-xs text-slate-400">
-                  English Tuition
-                </span>
-              </div>
+            <Link href="/" aria-label="GEIS Online School home">
+              <BrandLogo subtitle="By Isuru Samarakoon" />
             </Link>
 
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-slate-500">

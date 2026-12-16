@@ -1,7 +1,7 @@
 import { defineArrayMember, defineField, defineType } from "sanity"
 
 import { richTextField } from "../common/rich-text-field"
-import { BunnyVideoInput } from "../components/BunnyVideoInput"
+import { isYouTubeUrl } from "../../lib/youtube"
 
 export const lessonSchemaType = defineType({
   name: "lesson",
@@ -52,73 +52,11 @@ export const lessonSchemaType = defineType({
       type: "array",
       description: "Videos, PDFs, and worksheets that make up this lesson. Drag to reorder.",
       of: [
-        // ── Bunny Video ───────────────────────────────────────
-        defineArrayMember({
-          type: "object",
-          name: "bunnyVideo",
-          title: "Video (Bunny Stream)",
-          components: { input: BunnyVideoInput },
-          preview: {
-            select: { title: "title", duration: "duration", videoId: "videoId" },
-            prepare({ title, duration, videoId }: { title?: string; duration?: number; videoId?: string }) {
-              return {
-                title: title || "Untitled Video",
-                subtitle: [
-                  videoId ? "Bunny Video" : "No video uploaded",
-                  duration ? `${duration} min` : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · "),
-              }
-            },
-          },
-          fields: [
-            defineField({
-              name: "title",
-              title: "Title",
-              type: "string",
-              description: "Video title shown to students.",
-            }),
-            defineField({
-              name: "videoId",
-              title: "Bunny Video ID",
-              type: "string",
-              readOnly: true,
-              description: "Set automatically after uploading.",
-            }),
-            defineField({
-              name: "libraryId",
-              title: "Bunny Library ID",
-              type: "number",
-              readOnly: true,
-              description: "Set automatically after uploading.",
-            }),
-            defineField({
-              name: "duration",
-              title: "Duration (minutes)",
-              type: "number",
-              description: "Approximate video length in minutes.",
-              validation: (Rule) => Rule.min(0).precision(1),
-            }),
-            {
-              ...richTextField({ name: "notes", title: "Notes" }),
-              description: "Optional notes or context for students to read alongside the video.",
-            },
-            defineField({
-              name: "isHidden",
-              title: "Hide",
-              type: "boolean",
-              description: "When enabled, this video is not visible to students.",
-              initialValue: false,
-            }),
-          ],
-        }),
-
-        // ── Legacy URL Video ──────────────────────────────────
+        // ── YouTube Video ─────────────────────────────────────
         defineArrayMember({
           type: "object",
           name: "video",
-          title: "Video",
+          title: "Video (YouTube)",
           preview: {
             select: { title: "title", duration: "duration" },
             prepare({ title, duration }: { title?: string; duration?: number }) {
@@ -138,10 +76,11 @@ export const lessonSchemaType = defineType({
             }),
             defineField({
               name: "url",
-              title: "Video URL",
+              title: "YouTube URL",
               type: "url",
-              description: "YouTube, Vimeo, or direct video URL.",
-              validation: (Rule) => Rule.required(),
+              description: "Unlisted or public YouTube video URL. Played in the site's custom player for enrolled students only.",
+              validation: (Rule) =>
+                Rule.required().custom((url) => !url || isYouTubeUrl(url) || "Must be a valid YouTube video URL"),
             }),
             defineField({
               name: "duration",

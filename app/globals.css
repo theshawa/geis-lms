@@ -4,8 +4,40 @@
   --font-sans: var(--font-inter);
 }
 
+/*
+ * GEIS Online School brand palette (extracted from the logo).
+ *
+ * The Tailwind `slate` scale is remapped to a navy-tinted scale so every
+ * existing slate-* utility picks up the brand colours:
+ *   slate-800 = logo royal navy, slate-900 = deep navy, slate-950 = ink.
+ * `gold` is the logo's gold gradient, used for accents and highlights.
+ */
+@theme {
+  --color-slate-50: #f4f7fd;
+  --color-slate-100: #e8eef9;
+  --color-slate-200: #d5dff1;
+  --color-slate-300: #aebbd8;
+  --color-slate-400: #7f8fb2;
+  --color-slate-500: #596a90;
+  --color-slate-600: #3f5078;
+  --color-slate-700: #1f3a86;
+  --color-slate-800: #00278e;
+  --color-slate-900: #01184e;
+  --color-slate-950: #000c26;
+
+  --color-gold-50: #fff8e6;
+  --color-gold-100: #feefc4;
+  --color-gold-200: #fee3a0;
+  --color-gold-300: #fed488;
+  --color-gold-400: #fbc460;
+  --color-gold-500: #f4b84a;
+  --color-gold-600: #d99a1f;
+  --color-gold-700: #a8740f;
+  --color-gold-800: #8a5d0a;
+}
+
 @layer base {
   body {
-    @apply font-sans;
+    @apply bg-white font-sans text-slate-900;
   }
 }

@@ -100,10 +100,7 @@ export const courseWatchQuery = groq`
           title,
           duration,
           isHidden,
-          videoId,
-          libraryId,
           notes,
-          url,
           "file": file.asset->{ url },
           description
         }
@@ -122,5 +119,14 @@ export const courseSlugListQuery = groq`
 export const categorySlugListQuery = groq`
   *[_type == "courseCategory"] {
     "slug": slug.current
+  }
+`
+
+export const classScheduleQuery = groq`
+  *[_type == "classSchedule" && _id == "classSchedule"][0] {
+    title,
+    intro,
+    footnote,
+    "classes": classes[]{ _key, day, startTime, endTime, className, level, notes, joinLink }
   }
 `

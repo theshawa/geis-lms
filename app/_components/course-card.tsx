@@ -1,7 +1,6 @@
 "use client"
 
 import { useState } from "react"
-import Image from "next/image"
 import Link from "next/link"
 import { BookOpen, CheckCircle, Clock, Layers, XCircle } from "lucide-react"
 import { urlFor } from "@/sanity/lib/image"
@@ -88,12 +87,12 @@ export default function CourseCard({ course }: { course: CourseCardData }) {
         {/* Poster — links to course detail */}
         <Link href={courseHref} className="relative block aspect-video overflow-hidden bg-slate-100">
           {course.poster ? (
-            <Image
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
               src={urlFor(course.poster).width(640).height(360).fit("crop").url()}
               alt={course.title ?? ""}
-              fill
-              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-              className="object-cover transition-transform duration-300 group-hover:scale-105"
+              loading="lazy"
+              className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
             />
           ) : (
             <div className="flex h-full items-center justify-center">

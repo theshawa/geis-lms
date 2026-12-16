@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { PortableText, type PortableTextComponents } from "@portabletext/react"
@@ -13,7 +13,9 @@ import {
   Layers,
   PlayCircle,
 } from "lucide-react"
-import type { WatchCourse, WatchLesson, WatchMaterial, WatchModule } from "../page"
+import type { WatchCourse, WatchLesson, WatchMaterial } from "../page"
+import YouTubePlayer from "@/components/youtube-player"
+import ContentProtection from "@/components/content-protection"
 import { useSetNavDark } from "@/app/(public)/_components/nav-shell"
 
 // ── Rich text ──────────────────────────────────────────────────────────────
@@ -50,133 +52,20 @@ const notesText: PortableTextComponents = {
   },
 }
 
-// ── Watermark ─────────────────────────────────────────────────────────────
+// ── Video player ──────────────────────────────────────────────────────────
 
-function Watermark({ email }: { email: string }) {
-  return (
-    <>
-      <style>{`
-        @keyframes wm-float {
-          0%   { transform: translate(0px, 0px); }
-          20%  { transform: translate(55px, -25px); }
-          40%  { transform: translate(-35px, 40px); }
-          60%  { transform: translate(45px, 30px); }
-          80%  { transform: translate(-50px, -15px); }
-          100% { transform: translate(0px, 0px); }
-        }
-      `}</style>
-      <div
-        className="pointer-events-none absolute inset-0 overflow-hidden"
-        aria-hidden
-        style={{ zIndex: 10 }}
-      >
-        <span
-          style={{
-            position: "absolute",
-            top: "50%",
-            left: "50%",
-            transform: "translate(-50%, -50%)",
-            animation: "wm-float 22s ease-in-out infinite",
-            opacity: 0.14,
-            fontSize: 13,
-            color: "#ffffff",
-            fontFamily: "monospace",
-            userSelect: "none",
-            whiteSpace: "nowrap",
-            letterSpacing: 1,
-          }}
-        >
-          {email}
-        </span>
-      </div>
-    </>
-  )
-}
-
-// ── Bunny player ──────────────────────────────────────────────────────────
-
-function BunnyPlayer({ material, userEmail }: { material: WatchMaterial; userEmail: string }) {
-  const containerRef = useRef<HTMLDivElement>(null)
-
-  // Context-menu / right-click block on the container
-  useEffect(() => {
-    const el = containerRef.current
-    if (!el) return
-    function prevent(e: MouseEvent) { e.preventDefault() }
-    el.addEventListener("contextmenu", prevent)
-    return () => el.removeEventListener("contextmenu", prevent)
-  }, [])
-
-  if (!material.signedEmbedUrl) {
-    return (
-      <div className="flex aspect-video w-full items-center justify-center rounded-xl bg-slate-100">
-        <p className="text-sm text-slate-400">Video is being processed. Check back shortly.</p>
-      </div>
-    )
-  }
-
-  return (
-    <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black" ref={containerRef}>
-      <iframe
-        src={material.signedEmbedUrl}
-        title={material.title ?? "Video"}
-        allow="accelerometer;gyroscope;autoplay;encrypted-media;picture-in-picture"
-        sandbox="allow-forms allow-scripts allow-same-origin allow-presentation allow-popups"
-        className="absolute inset-0 h-full w-full border-0"
-      />
-      <Watermark email={userEmail} />
-    </div>
-  )
-}
-
-// ── Legacy URL video ──────────────────────────────────────────────────────
-
-function getEmbedUrl(url: string): string | null {
-  const yt = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([^&?/]+)/)
-  if (yt) return `https://www.youtube.com/embed/${yt[1]}?rel=0`
-  const vimeo = url.match(/vimeo\.com\/(\d+)/)
-  if (vimeo) return `https://player.vimeo.com/video/${vimeo[1]}`
-  return null
-}
-
-function LegacyVideoPlayer({ material, userEmail }: { material: WatchMaterial; userEmail: string }) {
-  const embedUrl = material.url ? getEmbedUrl(material.url) : null
-  if (!embedUrl) return <p className="text-sm text-slate-400">Invalid video URL.</p>
-  return (
-    <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black">
-      <iframe
-        src={embedUrl}
-        title={material.title ?? "Video"}
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-        allowFullScreen
-        className="absolute inset-0 h-full w-full border-0"
-      />
-      <Watermark email={userEmail} />
-    </div>
-  )
+function VideoPlayer({ material, userEmail, courseId }: { material: WatchMaterial; userEmail: string; courseId: string }) {
+  return <YouTubePlayer key={material._key} courseId={courseId} materialKey={material._key} title={material.title} userEmail={userEmail} />
 }
 
 // ── Material viewer ───────────────────────────────────────────────────────
 
-function MaterialViewer({ material, userEmail }: { material: WatchMaterial; userEmail: string }) {
+function MaterialViewer({ material, userEmail, courseId }: { material: WatchMaterial; userEmail: string; courseId: string }) {
   switch (material._type) {
-    case "bunnyVideo":
-      return (
-        <div className="space-y-5">
-          <BunnyPlayer material={material} userEmail={userEmail} />
-          {Array.isArray(material.notes) && material.notes.length > 0 && (
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-5">
-              <h4 className="mb-3 text-sm font-semibold text-slate-700">Notes</h4>
-              <PortableText value={material.notes} components={notesText} />
-            </div>
-          )}
-        </div>
-      )
-
     case "video":
       return (
         <div className="space-y-5">
-          <LegacyVideoPlayer material={material} userEmail={userEmail} />
+          <VideoPlayer material={material} userEmail={userEmail} courseId={courseId} />
           {Array.isArray(material.notes) && material.notes.length > 0 && (
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-5">
               <h4 className="mb-3 text-sm font-semibold text-slate-700">Notes</h4>
@@ -229,13 +118,13 @@ function MaterialViewer({ material, userEmail }: { material: WatchMaterial; user
 }
 
 function materialIcon(type: WatchMaterial["_type"]) {
-  if (type === "bunnyVideo" || type === "video") return <PlayCircle className="h-3.5 w-3.5" />
+  if (type === "video") return <PlayCircle className="h-3.5 w-3.5" />
   return <FileText className="h-3.5 w-3.5" />
 }
 
 // ── Lesson view ───────────────────────────────────────────────────────────
 
-function LessonView({ lesson, userEmail }: { lesson: WatchLesson; userEmail: string }) {
+function LessonView({ lesson, userEmail, courseId }: { lesson: WatchLesson; userEmail: string; courseId: string }) {
   const [activeMatKey, setActiveMatKey] = useState(lesson.materials?.[0]?._key ?? null)
   const activeMat = lesson.materials?.find((m) => m._key === activeMatKey) ?? lesson.materials?.[0]
 
@@ -280,7 +169,7 @@ function LessonView({ lesson, userEmail }: { lesson: WatchLesson; userEmail: str
             </div>
           )}
 
-          {activeMat && <MaterialViewer material={activeMat} userEmail={userEmail} />}
+          {activeMat && <MaterialViewer material={activeMat} userEmail={userEmail} courseId={courseId} />}
         </>
       ) : (
         <div className="flex items-center justify-center rounded-xl border border-dashed border-slate-200 py-12">
@@ -344,7 +233,7 @@ function Sidebar({
                     >
                       <span
                         className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
-                          active ? "bg-white/20 text-white" : "bg-slate-200 text-slate-500"
+                          active ? "bg-gold-400 text-slate-900" : "bg-slate-200 text-slate-500"
                         }`}
                       >
                         {li + 1}
@@ -408,6 +297,7 @@ export default function CourseWatchView({
 
   return (
     // pt-[80px] clears the floating nav (top-4 16px + h-14 56px = 72px + 8px buffer)
+    <ContentProtection>
     <div className="flex h-screen flex-col pt-[80px]">
       {/* Mobile header bar */}
       <div className="flex shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4 py-2.5 lg:hidden">
@@ -452,7 +342,7 @@ export default function CourseWatchView({
         <main className="flex-1 overflow-y-auto">
           <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
             {activeLesson ? (
-              <LessonView lesson={activeLesson} userEmail={userEmail} />
+              <LessonView lesson={activeLesson} userEmail={userEmail} courseId={course._id} />
             ) : (
               <div className="flex flex-col items-center justify-center py-24 text-center">
                 <BookOpen className="mb-4 h-12 w-12 text-slate-200" />
@@ -491,5 +381,6 @@ export default function CourseWatchView({
         </main>
       </div>
     </div>
+    </ContentProtection>
   )
 }

@@ -1,54 +1,18 @@
 import { defineArrayMember, defineField, defineType } from "sanity"
-import { DocumentIcon, EarthGlobeIcon, PlayIcon, UploadIcon } from "@sanity/icons"
+import { DocumentIcon, EarthGlobeIcon, PlayIcon } from "@sanity/icons"
 
 import { imageField } from "../common/image-field"
 import { richTextField } from "../common/rich-text-field"
-import { BunnyVideoInput } from "../components/BunnyVideoInput"
+import { isYouTubeUrl } from "../../lib/youtube"
 
-// ── Shared material members (bunnyVideo, video, pdf, worksheet) ────────────
+// ── Shared material members (video, file, link) ────────────
 
 const materialMembers = [
-  // ── Bunny Video ───────────────────────────────────────────
-  defineArrayMember({
-    type: "object",
-    name: "bunnyVideo",
-    title: "Video (Bunny Stream)",
-    icon: UploadIcon,
-    components: { input: BunnyVideoInput },
-    preview: {
-      select: { title: "title", duration: "duration", videoId: "videoId", processingStatus: "processingStatus" },
-      prepare({ title, duration, videoId, processingStatus }: {
-        title?: string; duration?: number; videoId?: string; processingStatus?: string
-      }) {
-        const statusLabel =
-          !videoId               ? "No video uploaded" :
-          processingStatus === "ready"      ? "Ready" :
-          processingStatus === "error"      ? "Processing error" :
-          processingStatus === "processing" ? "Processing…" : "Uploaded"
-        return {
-          title: title || "Untitled Video",
-          subtitle: [statusLabel, duration ? `${duration} min` : null].filter(Boolean).join(" · "),
-        }
-      },
-    },
-    fields: [
-      defineField({ name: "title",            title: "Title",             type: "string" }),
-      defineField({ name: "videoId",          title: "Bunny Video ID",    type: "string", readOnly: true }),
-      defineField({ name: "libraryId",        title: "Bunny Library ID",  type: "number", readOnly: true }),
-      defineField({ name: "processingStatus", title: "Processing Status", type: "string", hidden: true }),
-      defineField({ name: "duration", title: "Duration (minutes)", type: "number",
-        validation: (Rule) => Rule.min(0).precision(1) }),
-      { ...richTextField({ name: "notes", title: "Notes" }),
-        description: "Optional notes shown alongside the video." },
-      defineField({ name: "isHidden", title: "Hide", type: "boolean", initialValue: false }),
-    ],
-  }),
-
   // ── URL Video ─────────────────────────────────────────────
   defineArrayMember({
     type: "object",
     name: "video",
-    title: "Video (URL)",
+    title: "Video (YouTube)",
     icon: PlayIcon,
     preview: {
       select: { title: "title", duration: "duration" },
@@ -58,8 +22,9 @@ const materialMembers = [
     },
     fields: [
       defineField({ name: "title",    title: "Title",    type: "string", validation: (Rule) => Rule.required() }),
-      defineField({ name: "url",      title: "Video URL", type: "url",
-        description: "YouTube or Vimeo URL.", validation: (Rule) => Rule.required() }),
+      defineField({ name: "url",      title: "YouTube URL", type: "url",
+        description: "Unlisted or public YouTube video URL. Played in the site's custom player for enrolled students only.",
+        validation: (Rule) => Rule.required().custom((url) => !url || isYouTubeUrl(url) || "Must be a valid YouTube video URL") }),
       defineField({ name: "duration", title: "Duration (minutes)", type: "number",
         validation: (Rule) => Rule.min(0).precision(1) }),
       { ...richTextField({ name: "notes", title: "Notes" }),
@@ -172,7 +137,7 @@ export const courseSchemaType = defineType({
       title: "Introduction Video URL",
       type: "url",
       group: "overview",
-      description: "Optional YouTube or Vimeo URL for a preview video shown on the course page.",
+      description: "Optional YouTube URL for a preview video shown on the course page.",
     }),
     {
       ...imageField({ name: "poster", title: "Poster Image", required: true }),
