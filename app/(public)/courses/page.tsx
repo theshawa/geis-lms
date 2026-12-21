@@ -1,13 +1,13 @@
 import Link from "next/link"
 import { BookOpen } from "lucide-react"
-import { client } from "@/sanity/lib/client"
+import { sanityFetch } from "@/sanity/lib/live"
 import { categoriesWithCountQuery } from "@/sanity/lib/queries"
 import type { NavCategory } from "@/app/_components/nav"
 
 type CategoryWithCount = NavCategory & { courseCount: number }
 
 export default async function CoursesPage() {
-  const categories = await client.fetch<CategoryWithCount[]>(categoriesWithCountQuery)
+  const { data: categories } = (await sanityFetch({ query: categoriesWithCountQuery })) as { data: CategoryWithCount[] }
 
   return (
     <div className="min-h-screen bg-slate-50">

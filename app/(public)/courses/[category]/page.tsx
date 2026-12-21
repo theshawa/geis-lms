@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation"
 import { client } from "@/sanity/lib/client"
+import { sanityFetch } from "@/sanity/lib/live"
 import { categoryBySlugQuery, categorySlugListQuery, coursesByCategoryQuery } from "@/sanity/lib/queries"
 import CourseCard from "@/app/_components/course-card"
 import type { CourseCardData } from "@/app/_components/course-card"
@@ -12,9 +13,13 @@ export async function generateStaticParams() {
 export default async function CategoryPage({ params }: { params: Promise<{ category: string }> }) {
   const { category } = await params
 
-  const [categoryInfo, courses] = await Promise.all([
-    client.fetch<{ _id: string; title: string; slug: string } | null>(categoryBySlugQuery, { slug: category }),
-    client.fetch<CourseCardData[]>(coursesByCategoryQuery, { categorySlug: category }),
+  const [{ data: categoryInfo }, { data: courses }] = await Promise.all([
+    sanityFetch({ query: categoryBySlugQuery, params: { slug: category } }) as Promise<{
+      data: { _id: string; title: string; slug: string } | null
+    }>,
+    sanityFetch({ query: coursesByCategoryQuery, params: { categorySlug: category } }) as Promise<{
+      data: CourseCardData[]
+    }>,
   ])
 
   if (!categoryInfo) notFound()

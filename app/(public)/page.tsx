@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { ArrowRight, BookOpen, CalendarDays, MonitorPlay, Target, UserCheck } from "lucide-react"
-import { client } from "@/sanity/lib/client"
+import { sanityFetch } from "@/sanity/lib/live"
 import { categoriesWithCountQuery, classScheduleQuery } from "@/sanity/lib/queries"
 import { dayTitle, formatTime, sortClasses, type ClassSchedule } from "@/lib/schedule"
 import HomeNavDark from "./_components/home-nav-dark"
@@ -52,9 +52,9 @@ const FAQ = [
 ]
 
 export default async function HomePage() {
-  const [categories, schedule] = await Promise.all([
-    client.fetch<Category[]>(categoriesWithCountQuery, {}, { next: { revalidate: 60 } }),
-    client.fetch<ClassSchedule | null>(classScheduleQuery, {}, { next: { revalidate: 60 } }),
+  const [{ data: categories }, { data: schedule }] = await Promise.all([
+    sanityFetch({ query: categoriesWithCountQuery }) as Promise<{ data: Category[] }>,
+    sanityFetch({ query: classScheduleQuery }) as Promise<{ data: ClassSchedule | null }>,
   ])
   const upcoming = sortClasses(schedule?.classes).slice(0, 5)
 

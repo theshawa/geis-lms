@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 import { CalendarDays, Video } from "lucide-react"
-import { client } from "@/sanity/lib/client"
+import { sanityFetch } from "@/sanity/lib/live"
 import { classScheduleQuery } from "@/sanity/lib/queries"
 import { dayTitle, formatTime, sortClasses, type ClassSchedule } from "@/lib/schedule"
 
@@ -9,7 +9,7 @@ export const revalidate = 60
 export const metadata: Metadata = { title: "Class Schedule" }
 
 export default async function SchedulePage() {
-  const schedule = await client.fetch<ClassSchedule | null>(classScheduleQuery, {}, { next: { revalidate: 60 } })
+  const { data: schedule } = (await sanityFetch({ query: classScheduleQuery })) as { data: ClassSchedule | null }
   const classes = sortClasses(schedule?.classes)
 
   return (
