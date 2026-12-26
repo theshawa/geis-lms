@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { groq } from "next-sanity"
+import { getCourseActivities } from "@/lib/assessments/server"
 import { adminDb } from "@/lib/firebase/admin"
 import { getCurrentUser } from "@/lib/firebase/session"
 import { client } from "@/sanity/lib/client"
@@ -108,5 +109,8 @@ export async function GET(
 
   // Video URLs are never selected (see query); the player fetches the video ID
   // from /api/courses/[courseId]/videos/[materialKey] after an access check.
-  return NextResponse.json({ modules: course.modules ?? [] })
+  return NextResponse.json({
+    modules: course.modules ?? [],
+    activities: await getCourseActivities(uid, courseId),
+  })
 }

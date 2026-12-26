@@ -4,6 +4,9 @@ import { useEffect, useState } from "react"
 import { auth } from "@/lib/firebase/client"
 import YouTubePlayer from "@/components/youtube-player"
 import ContentProtection from "@/components/content-protection"
+import { plural } from "@/lib/assessments/format"
+import type { LessonActivity } from "@/lib/assessments/types"
+import LessonActivities from "./lesson-activities"
 import { ChevronDown, ExternalLink, FileDown, FileText, Loader2, PlayCircle } from "lucide-react"
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -180,12 +183,14 @@ function MaterialCard({ material, index, userEmail, courseId }: { material: Mate
 
 function LessonItem({
   lesson,
+  activities,
   index,
   defaultOpen,
   userEmail,
   courseId,
 }: {
   lesson: Lesson
+  activities: LessonActivity[]
   index: number
   defaultOpen: boolean
   userEmail: string
@@ -208,9 +213,15 @@ function LessonItem({
         <span className="flex-1 text-sm font-medium text-slate-800">
           {lesson.title ?? `Lesson ${index + 1}`}
         </span>
-        {materials.length > 0 && (
+        {(materials.length > 0 || activities.length > 0) && (
           <span className="mr-2 text-xs text-slate-400">
-            {materials.length} item{materials.length !== 1 ? "s" : ""}
+            {[
+              materials.length > 0 && plural(materials.length, "item"),
+              activities.length > 0 &&
+                `${activities.length} ${activities.length === 1 ? "quiz" : "quizzes"}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </span>
         )}
         <ChevronDown
@@ -232,7 +243,9 @@ function LessonItem({
 
           {/* Materials */}
           {materials.length === 0 ? (
-            <p className="py-2 text-sm text-slate-400">No materials yet.</p>
+            activities.length === 0 && (
+              <p className="py-2 text-sm text-slate-400">No materials yet.</p>
+            )
           ) : (
             <div className="space-y-3">
               {materials.map((mat, mi) => (
@@ -240,6 +253,8 @@ function LessonItem({
               ))}
             </div>
           )}
+
+          <LessonActivities activities={activities} />
         </div>
       )}
     </div>
@@ -250,6 +265,7 @@ function LessonItem({
 
 export default function CourseContentSection({ courseId }: { courseId: string }) {
   const [modules, setModules]         = useState<Module[]>([])
+  const [activities, setActivities]   = useState<Record<string, LessonActivity[]>>({})
   const [loading, setLoading]         = useState(true)
   const [error, setError]             = useState<string | null>(null)
   const [userEmail, setUserEmail]     = useState("")
@@ -264,10 +280,11 @@ export default function CourseContentSection({ courseId }: { courseId: string })
     fetch(`/api/courses/${courseId}/content`)
       .then(async (r) => {
         if (!r.ok) throw new Error(await r.text())
-        return r.json() as Promise<{ modules: Module[] }>
+        return r.json() as Promise<{ modules: Module[]; activities: Record<string, LessonActivity[]> }>
       })
-      .then(({ modules: mods }) => {
+      .then(({ modules: mods, activities: acts }) => {
         setModules(mods)
+        setActivities(acts)
         if (mods[0]) setOpenModules(new Set([mods[0]._key]))
       })
       .catch((e: unknown) =>
@@ -349,6 +366,7 @@ export default function CourseContentSection({ courseId }: { courseId: string })
                     <LessonItem
                       key={lesson._key}
                       lesson={lesson}
+                      activities={activities[lesson._key] ?? []}
                       index={li}
                       defaultOpen={mi === 0 && li === 0}
                       userEmail={userEmail}

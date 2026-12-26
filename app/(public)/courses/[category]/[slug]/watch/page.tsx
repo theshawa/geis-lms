@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation"
 import { notFound } from "next/navigation"
+import { getCourseActivities } from "@/lib/assessments/server"
 import { adminDb } from "@/lib/firebase/admin"
 import { getCurrentUser } from "@/lib/firebase/session"
 import { client } from "@/sanity/lib/client"
@@ -116,11 +117,14 @@ export default async function WatchPage({
     ? lessonParam
     : (allLessons[0]?._key ?? "")
 
+  const activities = await getCourseActivities(uid, course._id)
+
   return (
     <CourseWatchView
       course={enrichedCourse}
       initialLessonId={initialLessonId}
       userEmail={userEmail}
+      activities={activities}
     />
   )
 }

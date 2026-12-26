@@ -10,6 +10,7 @@ import {structureTool} from 'sanity/structure'
 
 // Go to https://www.sanity.io/docs/api-versioning to learn how API versioning works
 import {apiVersion, dataset, projectId} from './sanity/env'
+import {assessmentsPlugin} from './sanity/plugins/assessments'
 import {CourseDeleteAction, CoursePublishAction} from './sanity/plugins/course-actions'
 import {dashboardPlugin} from './sanity/plugins/dashboard'
 import {enrollmentsPlugin} from './sanity/plugins/enrollments'
@@ -40,6 +41,7 @@ export default defineConfig({
     dashboardPlugin(),
     studentsPlugin(),
     enrollmentsPlugin(),
+    assessmentsPlugin(),
     structureTool({structure, title: 'Course Details', name: 'content'}),
     // Vision is for querying with GROQ from inside the Studio
     // https://www.sanity.io/docs/the-vision-plugin

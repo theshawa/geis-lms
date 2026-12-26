@@ -16,6 +16,8 @@ import {
 import type { WatchCourse, WatchLesson, WatchMaterial } from "../page"
 import YouTubePlayer from "@/components/youtube-player"
 import ContentProtection from "@/components/content-protection"
+import type { LessonActivity } from "@/lib/assessments/types"
+import LessonActivities from "../../_components/lesson-activities"
 import { useSetNavDark } from "@/app/(public)/_components/nav-shell"
 
 // ── Rich text ──────────────────────────────────────────────────────────────
@@ -124,7 +126,7 @@ function materialIcon(type: WatchMaterial["_type"]) {
 
 // ── Lesson view ───────────────────────────────────────────────────────────
 
-function LessonView({ lesson, userEmail, courseId }: { lesson: WatchLesson; userEmail: string; courseId: string }) {
+function LessonView({ lesson, userEmail, courseId, activities }: { lesson: WatchLesson; userEmail: string; courseId: string; activities: LessonActivity[] }) {
   const [activeMatKey, setActiveMatKey] = useState(lesson.materials?.[0]?._key ?? null)
   const activeMat = lesson.materials?.find((m) => m._key === activeMatKey) ?? lesson.materials?.[0]
 
@@ -171,11 +173,13 @@ function LessonView({ lesson, userEmail, courseId }: { lesson: WatchLesson; user
 
           {activeMat && <MaterialViewer material={activeMat} userEmail={userEmail} courseId={courseId} />}
         </>
-      ) : (
+      ) : activities.length === 0 ? (
         <div className="flex items-center justify-center rounded-xl border border-dashed border-slate-200 py-12">
           <p className="text-sm text-slate-400">No materials in this lesson yet.</p>
         </div>
-      )}
+      ) : null}
+
+      <LessonActivities activities={activities} />
     </div>
   )
 }
@@ -266,10 +270,12 @@ export default function CourseWatchView({
   course,
   initialLessonId,
   userEmail,
+  activities,
 }: {
   course: WatchCourse
   initialLessonId: string
   userEmail: string
+  activities: Record<string, LessonActivity[]>
 }) {
   useSetNavDark(false)
 
@@ -342,7 +348,12 @@ export default function CourseWatchView({
         <main className="flex-1 overflow-y-auto">
           <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
             {activeLesson ? (
-              <LessonView lesson={activeLesson} userEmail={userEmail} courseId={course._id} />
+              <LessonView
+                lesson={activeLesson}
+                userEmail={userEmail}
+                courseId={course._id}
+                activities={activities[activeLesson._key] ?? []}
+              />
             ) : (
               <div className="flex flex-col items-center justify-center py-24 text-center">
                 <BookOpen className="mb-4 h-12 w-12 text-slate-200" />

@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { ChevronDown, LogOut, User } from "lucide-react"
+import { ChevronDown, ClipboardCheck, LogOut, User } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import type { User as FirebaseUser } from "firebase/auth"
 import { signOutUser } from "@/lib/firebase/auth"
@@ -177,6 +177,14 @@ export default function Nav({
                   >
                     <User className="h-4 w-4 text-slate-400" />
                     My Account
+                  </Link>
+                  <Link
+                    href="/results"
+                    onClick={() => setAccountOpen(false)}
+                    className="flex items-center gap-2.5 px-4 py-3 text-sm text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
+                  >
+                    <ClipboardCheck className="h-4 w-4 text-slate-400" />
+                    My Results
                   </Link>
                   <div className="border-t border-slate-100" />
                   <button
