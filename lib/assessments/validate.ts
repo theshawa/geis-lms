@@ -1,14 +1,17 @@
+import { AUDIO_PATH_RE } from "./audio-rules"
 import { normalizeAnswer } from "./grade"
 import type {
   Assessment,
   AssessmentInput,
   AssessmentKey,
+  AudioClip,
   Question,
   QuestionOption,
 } from "./types"
 
 const ID_RE = /^[\w-]{1,64}$/
 const MAX_QUESTIONS = 100
+const MAX_CLIPS = 20
 const MAX_OPTIONS = 8
 const MAX_ACCEPTED = 20
 
@@ -73,13 +76,39 @@ export function parseAssessmentInput(
     const status = input.status
     if (status !== "draft" && status !== "published") fail("Invalid status.")
     const strict = status === "published"
+    const type = input.type ?? "quiz"
+    if (type !== "quiz" && type !== "listening") fail("Invalid quiz type.")
 
     let dueAt: string | null = null
     if (input.dueAt !== null && input.dueAt !== undefined) {
-      const time = typeof input.dueAt === "string" ? Date.parse(input.dueAt) : NaN
+      const time =
+        typeof input.dueAt === "string" ? Date.parse(input.dueAt) : NaN
       if (Number.isNaN(time)) fail("Invalid due date.")
       dueAt = new Date(time).toISOString()
     }
+
+    const clipIds = new Set<string>()
+    const clips = list(input.clips ?? [], "audio clips", MAX_CLIPS).map(
+      (raw, index): AudioClip => {
+        const name = `Audio clip ${index + 1}`
+        const c = record(raw, name)
+        if (typeof c.path !== "string" || !AUDIO_PATH_RE.test(c.path))
+          fail(`${name}: upload the audio again.`)
+        return {
+          id: uniqueId(c.id, clipIds, name),
+          title: text(c.title, `${name} title`, 200) || name,
+          path: c.path,
+          maxPlays:
+            c.maxPlays === null || c.maxPlays === undefined
+              ? null
+              : integer(c.maxPlays, `${name} plays allowed`, 1, 20),
+        }
+      }
+    )
+    if (type === "quiz" && clips.length)
+      fail("Only a listening quiz can have audio.")
+    if (new Set(clips.map((c) => c.path)).size !== clips.length)
+      fail("Two audio clips use the same file.")
 
     const rawAnswers = record(input.answers, "answers")
     const answers: AssessmentKey = {}
@@ -91,10 +120,17 @@ export function parseAssessmentInput(
         const q = record(raw, name)
         const id = uniqueId(q.id, questionIds, name)
         const kind = q.kind
-        if (kind !== "mcq" && kind !== "gap_fill") fail(`${name}: invalid type.`)
+        if (kind !== "mcq" && kind !== "gap_fill")
+          fail(`${name}: invalid type.`)
         const prompt = text(q.prompt, `${name} text`, 2000)
         if (strict && !prompt) fail(`${name} needs some text.`)
         const points = integer(q.points, `${name} points`, 1, 100)
+        let clipId: string | null = null
+        if (type === "listening") {
+          if (typeof q.clipId !== "string" || !clipIds.has(q.clipId))
+            fail(`${name} needs an audio clip.`)
+          clipId = q.clipId
+        }
         const accepted = list(
           Object.hasOwn(rawAnswers, id) ? rawAnswers[id] : [],
           `${name} answers`,
@@ -105,7 +141,7 @@ export function parseAssessmentInput(
           answers[id] = accepted.filter((a) => normalizeAnswer(a) !== "")
           if (strict && !answers[id].length)
             fail(`${name} needs at least one correct answer.`)
-          return { id, kind, prompt, options: [], points }
+          return { id, kind, prompt, options: [], points, clipId }
         }
 
         const optionIds = new Set<string>()
@@ -124,13 +160,21 @@ export function parseAssessmentInput(
           if (options.some((o) => !o.text)) fail(`${name} has an empty option.`)
           if (!answers[id].length) fail(`${name}: choose the correct option.`)
         }
-        return { id, kind, prompt, options, points }
+        return { id, kind, prompt, options, points, clipId }
       }
     )
-    if (strict && !questions.length) fail("Add at least one question.")
+    if (strict) {
+      if (type === "listening" && !clips.length)
+        fail("Add at least one audio clip.")
+      for (const clip of clips)
+        if (!questions.some((q) => q.clipId === clip.id))
+          fail(`“${clip.title}” needs at least one question.`)
+      if (!questions.length) fail("Add at least one question.")
+    }
 
     return {
       data: {
+        type,
         status,
         title: required(input.title, "Title", 200),
         instructions: text(input.instructions, "Instructions", 5000),
@@ -144,6 +188,7 @@ export function parseAssessmentInput(
             ? null
             : integer(input.timeLimitMin, "Time limit", 1, 600),
         maxAttempts: integer(input.maxAttempts, "Attempts allowed", 1, 20),
+        clips,
         questions,
         answers,
       },
@@ -154,20 +199,35 @@ export function parseAssessmentInput(
   }
 }
 
+type Editable = Pick<
+  Assessment,
+  "type" | "courseId" | "lessonKey" | "clips" | "questions"
+>
+
 /**
  * Once a student has started, wording and correct answers can still be fixed,
  * but nothing may change that would make existing answers unfair or unreadable.
  */
 export function editBlockedReason(
-  before: Pick<Assessment, "courseId" | "lessonKey" | "questions">,
-  after: Pick<Assessment, "courseId" | "lessonKey" | "questions">
+  before: Editable,
+  after: Editable
 ): string | null {
-  if (before.courseId !== after.courseId || before.lessonKey !== after.lessonKey)
+  if (
+    before.courseId !== after.courseId ||
+    before.lessonKey !== after.lessonKey
+  )
     return "Students have started this quiz, so it can't move to another lesson."
+  const files = (a: Editable) =>
+    a.clips
+      .map((c) => `${c.id} ${c.path}`)
+      .sort()
+      .join()
+  if (before.type !== after.type || files(before) !== files(after))
+    return "Students have started this quiz, so its audio can't be changed. Create a new quiz instead."
   const old = new Map(before.questions.map((q) => [q.id, q]))
   for (const q of after.questions) {
     const previous = old.get(q.id)
-    if (!previous || previous.kind !== q.kind)
+    if (!previous || previous.kind !== q.kind || previous.clipId !== q.clipId)
       return "Students have started this quiz, so questions can't be added. Create a new quiz instead."
     if (previous.options.some((o) => !q.options.some((n) => n.id === o.id)))
       return "Students have started this quiz, so options can't be removed."

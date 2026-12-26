@@ -1,12 +1,11 @@
 import "server-only"
 
-import type {
-  DocumentSnapshot,
-  QuerySnapshot,
-} from "firebase-admin/firestore"
+import type { DocumentSnapshot, QuerySnapshot } from "firebase-admin/firestore"
 
 import { hasActiveEnrollment } from "@/lib/enrollment"
 import { adminDb } from "@/lib/firebase/admin"
+import { audioUrl, checkAudio, deleteAudio } from "./audio"
+import { AssessmentError } from "./error"
 import {
   attemptDeadline,
   canRevealAnswers,
@@ -33,16 +32,6 @@ const assessments = () => adminDb.collection("assessments")
 const keys = () => adminDb.collection("assessmentKeys")
 const submissions = () => adminDb.collection("submissions")
 
-/** An expected refusal, turned into an HTTP response by the route */
-export class AssessmentError extends Error {
-  constructor(
-    message: string,
-    readonly status: number
-  ) {
-    super(message)
-  }
-}
-
 const notFound = () => new AssessmentError("Quiz not found", 404)
 
 // IDs come from URLs; a decoded "/" would point at a different Firestore path
@@ -51,8 +40,14 @@ function checkId(id: string) {
   return id
 }
 
-const toAssessment = (doc: DocumentSnapshot) =>
-  ({ ...doc.data(), id: doc.id }) as Assessment
+// Quizzes saved before listening existed have no clips
+function toAssessment(doc: DocumentSnapshot): Assessment {
+  const data = { clips: [], ...doc.data(), id: doc.id } as unknown as Assessment
+  return {
+    ...data,
+    questions: data.questions.map((q) => ({ ...q, clipId: q.clipId ?? null })),
+  }
+}
 const toKey = (doc: DocumentSnapshot) =>
   (doc.get("answers") ?? {}) as AssessmentKey
 const toSubmissions = (snap: QuerySnapshot) =>
@@ -93,6 +88,7 @@ function summarize(
     .sort((a, b) => b.score - a.score)
   return {
     id: assessment.id,
+    type: assessment.type,
     title: assessment.title,
     questionCount: assessment.questions.length,
     dueAt: assessment.dueAt,
@@ -230,6 +226,12 @@ export async function startAttempt(
     return {
       submissionId: current.id,
       attempt: current.attempt,
+      clips: quiz.clips.map(({ id: clipId, title, maxPlays }) => ({
+        id: clipId,
+        title,
+        maxPlays,
+        playsUsed: current.plays?.[clipId] ?? 0,
+      })),
       questions: quiz.questions,
       answers: current.answers,
       remainingMs: deadline === null ? null : Math.max(0, deadline - now),
@@ -273,6 +275,37 @@ export async function saveAttempt(
     )
     return { submitted: submit }
   })
+}
+
+/**
+ * Counts one play of a clip and returns a temporary link to the audio.
+ * The count is kept here, so reloading the page doesn't give more plays.
+ */
+export async function playClip(
+  uid: string,
+  submissionId: string,
+  clipId: unknown
+) {
+  const ref = submissions().doc(checkId(submissionId))
+  const { path, playsUsed } = await adminDb.runTransaction(async (tx) => {
+    const doc = await tx.get(ref)
+    if (!doc.exists || doc.get("studentId") !== uid) throw notFound()
+    const submission = { ...doc.data(), id: doc.id } as Submission
+    const quizDoc = await tx.get(assessments().doc(submission.assessmentId))
+    if (!quizDoc.exists) throw notFound()
+    const quiz = toAssessment(quizDoc)
+    if (settle(submission, quiz, Date.now()).status === "submitted")
+      throw new AssessmentError("This attempt has ended.", 409)
+    const clip = quiz.clips.find((c) => c.id === clipId)
+    if (!clip) throw notFound()
+
+    const used = submission.plays?.[clip.id] ?? 0
+    if (clip.maxPlays !== null && used >= clip.maxPlays)
+      throw new AssessmentError("You have no plays left for this audio.", 409)
+    tx.update(ref, { plays: { ...submission.plays, [clip.id]: used + 1 } })
+    return { path: clip.path, playsUsed: used + 1 }
+  })
+  return { url: await audioUrl(path), playsUsed }
 }
 
 export type StudentResult = {
@@ -398,18 +431,22 @@ export async function getAssessmentForEdit(id: string) {
     submissions().where("assessmentId", "==", id).limit(1).get(),
   ])
   if (!doc.exists) throw notFound()
+  const quiz = toAssessment(doc)
+  const urls = await Promise.all(quiz.clips.map((c) => audioUrl(c.path)))
   return {
-    assessment: { ...toAssessment(doc), answers: toKey(keyDoc) },
+    assessment: { ...quiz, answers: toKey(keyDoc) },
     hasAttempts: !started.empty,
+    audioUrls: Object.fromEntries(quiz.clips.map((c, i) => [c.id, urls[i]])),
   }
 }
 
 export async function createAssessment(input: AssessmentInput) {
   const { answers, ...data } = input
+  await checkAudio(data.clips)
   const ref = assessments().doc()
   const now = new Date().toISOString()
   const batch = adminDb.batch()
-  batch.create(ref, { ...data, type: "quiz", createdAt: now, updatedAt: now })
+  batch.create(ref, { ...data, createdAt: now, updatedAt: now })
   batch.create(keys().doc(ref.id), { answers })
   await batch.commit()
   return ref.id
@@ -418,24 +455,29 @@ export async function createAssessment(input: AssessmentInput) {
 export async function updateAssessment(id: string, input: AssessmentInput) {
   const { answers, ...data } = input
   const ref = assessments().doc(checkId(id))
-  await adminDb.runTransaction(async (tx) => {
+  await checkAudio(data.clips)
+  const before = await adminDb.runTransaction(async (tx) => {
     const [doc, started] = await Promise.all([
       tx.get(ref),
       tx.get(submissions().where("assessmentId", "==", id).limit(1)),
     ])
     if (!doc.exists) throw notFound()
+    const old = toAssessment(doc)
     if (!started.empty) {
-      const reason = editBlockedReason(toAssessment(doc), data)
+      const reason = editBlockedReason(old, data)
       if (reason) throw new AssessmentError(reason, 409)
     }
     tx.update(ref, { ...data, updatedAt: new Date().toISOString() })
     tx.set(keys().doc(id), { answers })
+    return old
   })
+  const kept = new Set(data.clips.map((c) => c.path))
+  await deleteAudio(before.clips.filter((c) => !kept.has(c.path)))
 }
 
 export async function deleteAssessment(id: string) {
   const ref = assessments().doc(checkId(id))
-  await adminDb.runTransaction(async (tx) => {
+  const clips = await adminDb.runTransaction(async (tx) => {
     const [doc, started] = await Promise.all([
       tx.get(ref),
       tx.get(submissions().where("assessmentId", "==", id).limit(1)),
@@ -448,7 +490,9 @@ export async function deleteAssessment(id: string) {
       )
     tx.delete(ref)
     tx.delete(keys().doc(id))
+    return toAssessment(doc).clips
   })
+  await deleteAudio(clips)
 }
 
 export async function listSubmissions(
@@ -465,7 +509,9 @@ export async function listSubmissions(
   const all = toSubmissions(snap)
   const uids = [...new Set(all.map((s) => s.studentId))]
   const users = uids.length
-    ? await adminDb.getAll(...uids.map((u) => adminDb.collection("users").doc(u)))
+    ? await adminDb.getAll(
+        ...uids.map((u) => adminDb.collection("users").doc(u))
+      )
     : []
   const names = new Map(
     users.map((u) => [u.id, u.get("fullName") as string | undefined])

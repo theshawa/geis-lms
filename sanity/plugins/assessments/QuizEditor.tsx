@@ -1,18 +1,10 @@
+import { AddIcon, ArrowLeftIcon } from "@sanity/icons"
 import {
-  AddIcon,
-  ArrowDownIcon,
-  ArrowLeftIcon,
-  ArrowUpIcon,
-  TrashIcon,
-} from "@sanity/icons"
-import {
-  Box,
   Button,
   Card,
   Flex,
   Grid,
   Heading,
-  Radio,
   Select,
   Stack,
   Text,
@@ -20,17 +12,24 @@ import {
   TextInput,
   useToast,
 } from "@sanity/ui"
-import { useEffect, useId, useState, type ReactNode } from "react"
+import { useEffect, useState } from "react"
 import { useClient } from "sanity"
 
 import { fromLocalInput, toLocalInput } from "../../../lib/assessments/format"
 import type {
   AssessmentInput,
   AssessmentStatus,
+  AssessmentType,
+  AudioClip,
   Question,
   QuestionKind,
 } from "../../../lib/assessments/types"
 import { adminApi } from "./api"
+import { AudioUploadButton } from "./AudioUploadButton"
+import { ClipCard } from "./ClipCard"
+import { Field } from "./Field"
+import { newId } from "./id"
+import { QuestionCard } from "./QuestionCard"
 
 type CourseOption = {
   _id: string
@@ -43,9 +42,8 @@ type Draft = Omit<AssessmentInput, "answers"> & {
   answers: Record<string, string>
 }
 
-const newId = () => crypto.randomUUID().slice(0, 8)
-
 const EMPTY: Draft = {
+  type: "quiz",
   status: "draft",
   title: "",
   instructions: "",
@@ -56,8 +54,15 @@ const EMPTY: Draft = {
   dueAt: null,
   timeLimitMin: null,
   maxAttempts: 1,
+  clips: [],
   questions: [],
   answers: {},
+}
+
+/** Questions in the order students see them: clip by clip */
+function inOrder({ clips, questions }: Pick<Draft, "clips" | "questions">) {
+  if (!clips.length) return questions
+  return clips.flatMap((c) => questions.filter((q) => q.clipId === c.id))
 }
 
 function toDraft(input: AssessmentInput): Draft {
@@ -73,6 +78,7 @@ function toInput(draft: Draft, status: AssessmentStatus): AssessmentInput {
   return {
     ...draft,
     status,
+    questions: inOrder(draft),
     answers: Object.fromEntries(
       draft.questions.map((q) => [
         q.id,
@@ -84,15 +90,23 @@ function toInput(draft: Draft, status: AssessmentStatus): AssessmentInput {
 
 export function QuizEditor({
   id: initialId,
+  newType,
   onDone,
 }: {
   id: string | null
+  /** Used when creating, so when `id` is null */
+  newType: AssessmentType
   onDone: () => void
 }) {
   const toast = useToast()
   const client = useClient({ apiVersion: "2024-01-01" })
   const [id, setId] = useState(initialId)
-  const [draft, setDraft] = useState<Draft | null>(initialId ? null : EMPTY)
+  const [draft, setDraft] = useState<Draft | null>(
+    initialId ? null : { ...EMPTY, type: newType }
+  )
+  // Clip ID → address for listening to the audio here
+  const [audioUrls, setAudioUrls] = useState<Record<string, string>>({})
+  const [uploads, setUploads] = useState(0)
   const [hasAttempts, setHasAttempts] = useState(false)
   const [courses, setCourses] = useState<CourseOption[]>([])
   const [dirty, setDirty] = useState(false)
@@ -102,12 +116,15 @@ export function QuizEditor({
 
   useEffect(() => {
     if (!initialId) return
-    adminApi<{ assessment: AssessmentInput; hasAttempts: boolean }>(
-      `/${initialId}`
-    )
+    adminApi<{
+      assessment: AssessmentInput
+      hasAttempts: boolean
+      audioUrls: Record<string, string>
+    }>(`/${initialId}`)
       .then((d) => {
         setDraft(toDraft(d.assessment))
         setHasAttempts(d.hasAttempts)
+        setAudioUrls(d.audioUrls)
       })
       .catch((err: Error) => setError(err.message))
   }, [initialId])
@@ -176,7 +193,35 @@ export function QuizEditor({
     setError("")
   }
 
-  function addQuestion(kind: QuestionKind) {
+  function patchClip(clipId: string, changes: Partial<AudioClip>) {
+    setDraft(
+      (d) =>
+        d && {
+          ...d,
+          clips: d.clips.map((c) =>
+            c.id === clipId ? { ...c, ...changes } : c
+          ),
+        }
+    )
+    setDirty(true)
+    setError("")
+  }
+
+  function addClip(path: string, file: File) {
+    const clip: AudioClip = {
+      id: newId(),
+      title: file.name.replace(/\.[^.]+$/, ""),
+      path,
+      maxPlays: 2,
+    }
+    // Uses the latest draft: the teacher may have typed during the upload
+    setDraft((d) => d && { ...d, clips: [...d.clips, clip] })
+    setAudioUrls((urls) => ({ ...urls, [clip.id]: URL.createObjectURL(file) }))
+    setDirty(true)
+    setError("")
+  }
+
+  function addQuestion(kind: QuestionKind, clipId: string | null) {
     patch({
       questions: [
         ...draft!.questions,
@@ -185,6 +230,7 @@ export function QuizEditor({
           kind,
           prompt: "",
           points: 1,
+          clipId,
           options:
             kind === "mcq"
               ? [
@@ -197,10 +243,14 @@ export function QuizEditor({
     })
   }
 
-  function moveQuestion(index: number, by: number) {
-    const questions = [...draft!.questions]
-    const [moved] = questions.splice(index, 1)
-    questions.splice(index + by, 0, moved)
+  /** Swaps with the next or previous question of the same clip */
+  function moveQuestion(q: Question, by: 1 | -1) {
+    const questions = [...inOrder(draft!)]
+    const from = questions.indexOf(q)
+    const other = questions[from + by]
+    if (other?.clipId !== q.clipId) return
+    questions.splice(from, 1)
+    questions.splice(from + by, 0, q)
     patch({ questions })
   }
 
@@ -230,6 +280,56 @@ export function QuizEditor({
 
   const lessons = courses.find((c) => c._id === draft.courseId)?.lessons ?? []
   const published = draft.status === "published"
+  const listening = draft.type === "listening"
+  const questions = inOrder(draft)
+  const busy = saving || uploads > 0
+  const countUpload = (active: boolean) =>
+    setUploads((n) => n + (active ? 1 : -1))
+
+  const questionList = (clipId: string | null) => {
+    const group = questions.filter((q) => q.clipId === clipId)
+    return (
+      <Stack space={4}>
+        {group.map((q, i) => (
+          <QuestionCard
+            key={q.id}
+            question={q}
+            number={questions.indexOf(q) + 1}
+            isFirst={i === 0}
+            isLast={i === group.length - 1}
+            locked={hasAttempts}
+            answer={draft.answers[q.id] ?? ""}
+            onAnswer={(value) => setAnswer(q.id, value)}
+            onChange={(changes) => patchQuestion(q.id, changes)}
+            onMove={(by) => moveQuestion(q, by)}
+            onRemove={() =>
+              patch({ questions: questions.filter((x) => x.id !== q.id) })
+            }
+          />
+        ))}
+        {!hasAttempts && (
+          <Flex gap={2} wrap="wrap">
+            <Button
+              mode="ghost"
+              icon={AddIcon}
+              text="Multiple choice"
+              fontSize={1}
+              padding={3}
+              onClick={() => addQuestion("mcq", clipId)}
+            />
+            <Button
+              mode="ghost"
+              icon={AddIcon}
+              text="Fill in the gap"
+              fontSize={1}
+              padding={3}
+              onClick={() => addQuestion("gap_fill", clipId)}
+            />
+          </Flex>
+        )}
+      </Stack>
+    )
+  }
 
   return (
     <Stack space={5}>
@@ -246,14 +346,17 @@ export function QuizEditor({
         {leaving && <Text size={1}>You have unsaved changes.</Text>}
       </Flex>
 
-      <Heading size={3}>{id ? "Edit quiz" : "New quiz"}</Heading>
+      <Heading size={3}>
+        {id ? "Edit " : "New "}
+        {listening ? "listening quiz" : "quiz"}
+      </Heading>
 
       {hasAttempts && (
         <Card padding={4} radius={2} tone="caution">
           <Text size={1}>
             Students have started this quiz. You can fix wording, points and
             correct answers, and every score updates automatically. You can’t
-            add questions, remove options or move the quiz.
+            add questions, remove options, change the audio or move the quiz.
           </Text>
         </Card>
       )}
@@ -397,42 +500,49 @@ export function QuizEditor({
       </Card>
 
       <Stack space={4}>
-        <Heading size={1}>Questions</Heading>
-        {draft.questions.map((q, i) => (
-          <QuestionCard
-            key={q.id}
-            question={q}
-            number={i + 1}
-            isLast={i === draft.questions.length - 1}
-            locked={hasAttempts}
-            answer={draft.answers[q.id] ?? ""}
-            onAnswer={(value) => setAnswer(q.id, value)}
-            onChange={(changes) => patchQuestion(q.id, changes)}
-            onMove={(by) => moveQuestion(i, by)}
-            onRemove={() =>
-              patch({ questions: draft.questions.filter((x) => x.id !== q.id) })
-            }
-          />
-        ))}
-        {!hasAttempts && (
-          <Flex gap={2} wrap="wrap">
-            <Button
-              mode="ghost"
-              icon={AddIcon}
-              text="Multiple choice"
-              fontSize={1}
-              padding={3}
-              onClick={() => addQuestion("mcq")}
-            />
-            <Button
-              mode="ghost"
-              icon={AddIcon}
-              text="Fill in the gap"
-              fontSize={1}
-              padding={3}
-              onClick={() => addQuestion("gap_fill")}
-            />
-          </Flex>
+        <Heading size={1}>
+          {listening ? "Audio and questions" : "Questions"}
+        </Heading>
+        {listening ? (
+          <Stack space={5}>
+            {draft.clips.map((clip) => (
+              <ClipCard
+                key={clip.id}
+                clip={clip}
+                url={audioUrls[clip.id]}
+                questionCount={
+                  questions.filter((q) => q.clipId === clip.id).length
+                }
+                locked={hasAttempts}
+                onChange={(changes) => patchClip(clip.id, changes)}
+                onReplace={(path, file) => {
+                  patchClip(clip.id, { path })
+                  setAudioUrls((urls) => ({
+                    ...urls,
+                    [clip.id]: URL.createObjectURL(file),
+                  }))
+                }}
+                onUploading={countUpload}
+                onRemove={() =>
+                  patch({
+                    clips: draft.clips.filter((c) => c.id !== clip.id),
+                    questions: questions.filter((q) => q.clipId !== clip.id),
+                  })
+                }
+              >
+                {questionList(clip.id)}
+              </ClipCard>
+            ))}
+            {!hasAttempts && (
+              <AudioUploadButton
+                text="Add audio clip"
+                onUploaded={addClip}
+                onUploading={countUpload}
+              />
+            )}
+          </Stack>
+        ) : (
+          questionList(null)
         )}
       </Stack>
 
@@ -446,195 +556,16 @@ export function QuizEditor({
         <Button
           mode="ghost"
           text={published ? "Unpublish" : "Save draft"}
-          disabled={saving}
+          disabled={busy}
           onClick={() => void save("draft")}
         />
         <Button
           tone="primary"
           text={published ? "Save changes" : "Publish"}
-          disabled={saving}
+          disabled={busy}
           onClick={() => void save("published")}
         />
       </Flex>
     </Stack>
-  )
-}
-
-function Field({
-  label,
-  children,
-}: {
-  label: string
-  children: (id: string) => ReactNode
-}) {
-  const id = useId()
-  return (
-    <Stack space={2}>
-      <Text as="label" htmlFor={id} size={1} weight="medium">
-        {label}
-      </Text>
-      {children(id)}
-    </Stack>
-  )
-}
-
-function QuestionCard({
-  question: q,
-  number,
-  isLast,
-  locked,
-  answer,
-  onAnswer,
-  onChange,
-  onMove,
-  onRemove,
-}: {
-  question: Question
-  number: number
-  isLast: boolean
-  locked: boolean
-  answer: string
-  onAnswer: (value: string) => void
-  onChange: (changes: Partial<Question>) => void
-  onMove: (by: number) => void
-  onRemove: () => void
-}) {
-  return (
-    <Card padding={4} radius={2} shadow={1}>
-      <Stack space={4}>
-        <Flex align="center" gap={2}>
-          <Box flex={1}>
-            <Text size={1} weight="semibold">
-              {number}.{" "}
-              {q.kind === "mcq" ? "Multiple choice" : "Fill in the gap"}
-            </Text>
-          </Box>
-          <Button
-            mode="bleed"
-            icon={ArrowUpIcon}
-            aria-label={`Move question ${number} up`}
-            disabled={number === 1}
-            onClick={() => onMove(-1)}
-          />
-          <Button
-            mode="bleed"
-            icon={ArrowDownIcon}
-            aria-label={`Move question ${number} down`}
-            disabled={isLast}
-            onClick={() => onMove(1)}
-          />
-          <Button
-            mode="bleed"
-            tone="critical"
-            icon={TrashIcon}
-            aria-label={`Remove question ${number}`}
-            onClick={onRemove}
-          />
-        </Flex>
-
-        <Field
-          label={
-            q.kind === "mcq" ? "Question" : "Question (type ____ for the gap)"
-          }
-        >
-          {(id) => (
-            <TextArea
-              id={id}
-              rows={2}
-              value={q.prompt}
-              onChange={(e) => onChange({ prompt: e.currentTarget.value })}
-            />
-          )}
-        </Field>
-
-        {q.kind === "mcq" ? (
-          <Stack space={3}>
-            <Text size={1} weight="medium">
-              Options (select the correct one)
-            </Text>
-            {q.options.map((o, i) => (
-              <Flex key={o.id} align="center" gap={3}>
-                <Radio
-                  name={`correct-${q.id}`}
-                  aria-label={`Option ${i + 1} is correct`}
-                  checked={answer === o.id}
-                  onChange={() => onAnswer(o.id)}
-                />
-                <Box flex={1}>
-                  <TextInput
-                    aria-label={`Option ${i + 1}`}
-                    value={o.text}
-                    onChange={(e) => {
-                      const text = e.currentTarget.value
-                      onChange({
-                        options: q.options.map((x) =>
-                          x.id === o.id ? { ...x, text } : x
-                        ),
-                      })
-                    }}
-                  />
-                </Box>
-                <Button
-                  mode="bleed"
-                  icon={TrashIcon}
-                  aria-label={`Remove option ${i + 1}`}
-                  disabled={locked || q.options.length <= 2}
-                  onClick={() => {
-                    onChange({
-                      options: q.options.filter((x) => x.id !== o.id),
-                    })
-                    if (answer === o.id) onAnswer("")
-                  }}
-                />
-              </Flex>
-            ))}
-            {q.options.length < 8 && (
-              <Flex>
-                <Button
-                  mode="bleed"
-                  icon={AddIcon}
-                  text="Add option"
-                  fontSize={1}
-                  padding={2}
-                  onClick={() =>
-                    onChange({
-                      options: [...q.options, { id: newId(), text: "" }],
-                    })
-                  }
-                />
-              </Flex>
-            )}
-          </Stack>
-        ) : (
-          <Field label="Correct answers (one per line, capitals don’t matter)">
-            {(id) => (
-              <TextArea
-                id={id}
-                rows={2}
-                value={answer}
-                onChange={(e) => onAnswer(e.currentTarget.value)}
-              />
-            )}
-          </Field>
-        )}
-
-        <Box style={{ maxWidth: 120 }}>
-          <Field label="Points">
-            {(id) => (
-              <TextInput
-                id={id}
-                type="number"
-                min={1}
-                max={100}
-                value={q.points || ""}
-                onChange={(e) =>
-                  onChange({ points: Number(e.currentTarget.value) })
-                }
-              />
-            )}
-          </Field>
-        </Box>
-      </Stack>
-    </Card>
   )
 }

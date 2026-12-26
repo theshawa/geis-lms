@@ -2,11 +2,8 @@ import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
 import { ChevronLeft } from "lucide-react"
 
-import {
-  AssessmentError,
-  getQuizIntro,
-  type QuizIntro,
-} from "@/lib/assessments/server"
+import { AssessmentError } from "@/lib/assessments/error"
+import { getQuizIntro, type QuizIntro } from "@/lib/assessments/server"
 import { getCurrentUser } from "@/lib/firebase/session"
 import { client } from "@/sanity/lib/client"
 import QuizView from "./_components/quiz-view"
@@ -31,7 +28,10 @@ export default async function QuizPage({
     throw err
   }
 
-  const course = await client.fetch<{ slug?: string; category?: string } | null>(
+  const course = await client.fetch<{
+    slug?: string
+    category?: string
+  } | null>(
     `*[_type == "course" && _id == $id][0]{ "slug": slug.current, "category": courseCategory->slug.current }`,
     { id: quiz.courseId }
   )

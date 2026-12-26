@@ -3,7 +3,7 @@ import "server-only"
 import { NextResponse } from "next/server"
 
 import { getCurrentUser, getTeacher } from "@/lib/firebase/session"
-import { AssessmentError } from "./server"
+import { AssessmentError } from "./error"
 
 type User = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>
 

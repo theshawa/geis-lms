@@ -1,9 +1,6 @@
 import { asTeacher } from "@/lib/assessments/http"
-import {
-  AssessmentError,
-  createAssessment,
-  listAssessments,
-} from "@/lib/assessments/server"
+import { AssessmentError } from "@/lib/assessments/error"
+import { createAssessment, listAssessments } from "@/lib/assessments/server"
 import { parseAssessmentInput } from "@/lib/assessments/validate"
 
 export async function GET() {

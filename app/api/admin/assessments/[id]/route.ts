@@ -1,6 +1,6 @@
 import { asTeacher } from "@/lib/assessments/http"
+import { AssessmentError } from "@/lib/assessments/error"
 import {
-  AssessmentError,
   deleteAssessment,
   getAssessmentForEdit,
   updateAssessment,

@@ -12,14 +12,27 @@ export type Question = {
   /** Only used by "mcq" */
   options: QuestionOption[]
   points: number
+  /** The audio clip this question is about; null in a normal quiz */
+  clipId: string | null
+}
+
+export type AudioClip = {
+  id: string
+  title: string
+  /** Location in Firebase Storage. Never sent to students. */
+  path: string
+  /** Plays allowed per attempt; null means no limit */
+  maxPlays: number | null
 }
 
 export type AssessmentStatus = "draft" | "published"
+/** A listening quiz is a quiz whose questions belong to audio clips */
+export type AssessmentType = "quiz" | "listening"
 
 /** assessments/{id} */
 export type Assessment = {
   id: string
-  type: "quiz"
+  type: AssessmentType
   status: AssessmentStatus
   title: string
   instructions: string
@@ -31,6 +44,8 @@ export type Assessment = {
   dueAt: string | null
   timeLimitMin: number | null
   maxAttempts: number
+  /** Empty in a normal quiz */
+  clips: AudioClip[]
   questions: Question[]
   createdAt: string
   updatedAt: string
@@ -58,6 +73,8 @@ export type Submission = {
   timeLimitAt: string | null
   submittedAt: string | null
   answers: Answers
+  /** Clip ID → times played. Missing until the first play. */
+  plays?: Record<string, number>
 }
 
 export type ReviewItem = {
@@ -74,6 +91,7 @@ export type ReviewItem = {
 /** A quiz as listed under a lesson */
 export type LessonActivity = {
   id: string
+  type: AssessmentType
   title: string
   questionCount: number
   dueAt: string | null
@@ -85,9 +103,12 @@ export type LessonActivity = {
   best: { score: number; total: number } | null
 }
 
+export type SessionClip = Omit<AudioClip, "path"> & { playsUsed: number }
+
 export type AttemptSession = {
   submissionId: string
   attempt: number
+  clips: SessionClip[]
   questions: Question[]
   answers: Answers
   /** Time left when the server replied; null when there is no deadline */
@@ -97,7 +118,7 @@ export type AttemptSession = {
 /** What the Studio editor loads and saves */
 export type AssessmentInput = Omit<
   Assessment,
-  "id" | "type" | "createdAt" | "updatedAt"
+  "id" | "createdAt" | "updatedAt"
 > & { answers: AssessmentKey }
 
 export type AssessmentListItem = Omit<Assessment, "questions"> & {

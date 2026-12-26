@@ -15,14 +15,17 @@ import {
 import { useCallback, useEffect, useState } from "react"
 
 import { formatDateTime, plural } from "../../../lib/assessments/format"
-import type { AssessmentListItem } from "../../../lib/assessments/types"
+import type {
+  AssessmentListItem,
+  AssessmentType,
+} from "../../../lib/assessments/types"
 import { adminApi } from "./api"
 import { QuizEditor } from "./QuizEditor"
 import { QuizResults } from "./QuizResults"
 
 type View =
   | { name: "list" }
-  | { name: "edit"; id: string | null }
+  | { name: "edit"; id: string | null; newType: AssessmentType }
   | { name: "results"; quiz: AssessmentListItem }
 
 export function AssessmentsTool() {
@@ -34,11 +37,14 @@ export function AssessmentsTool() {
       <Container width={3} paddingX={4} paddingY={5}>
         {view.name === "list" && (
           <QuizList
-            onEdit={(id) => setView({ name: "edit", id })}
+            onEdit={(id) => setView({ name: "edit", id, newType: "quiz" })}
+            onNew={(newType) => setView({ name: "edit", id: null, newType })}
             onResults={(quiz) => setView({ name: "results", quiz })}
           />
         )}
-        {view.name === "edit" && <QuizEditor id={view.id} onDone={showList} />}
+        {view.name === "edit" && (
+          <QuizEditor id={view.id} newType={view.newType} onDone={showList} />
+        )}
         {view.name === "results" && (
           <QuizResults quiz={view.quiz} onBack={showList} />
         )}
@@ -49,9 +55,11 @@ export function AssessmentsTool() {
 
 function QuizList({
   onEdit,
+  onNew,
   onResults,
 }: {
-  onEdit: (id: string | null) => void
+  onEdit: (id: string) => void
+  onNew: (type: AssessmentType) => void
   onResults: (quiz: AssessmentListItem) => void
 }) {
   const toast = useToast()
@@ -138,7 +146,15 @@ function QuizList({
             text="New quiz"
             fontSize={1}
             padding={3}
-            onClick={() => onEdit(null)}
+            onClick={() => onNew("quiz")}
+          />
+          <Button
+            tone="primary"
+            icon={AddIcon}
+            text="New listening quiz"
+            fontSize={1}
+            padding={3}
+            onClick={() => onNew("listening")}
           />
         </Flex>
       </Flex>
@@ -186,6 +202,11 @@ function QuizList({
                       >
                         {quiz.status === "published" ? "Published" : "Draft"}
                       </Badge>
+                      {quiz.type === "listening" && (
+                        <Badge fontSize={0} tone="primary">
+                          Listening
+                        </Badge>
+                      )}
                     </Flex>
                     <Text size={1} muted>
                       {quiz.courseTitle} · {quiz.lessonTitle}

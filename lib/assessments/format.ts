@@ -16,7 +16,9 @@ export function formatDateTime(iso: string) {
 /** ISO time → value for <input type="datetime-local">, in Sri Lanka time */
 export function toLocalInput(iso: string | null) {
   if (!iso) return ""
-  return new Date(Date.parse(iso) + COLOMBO_OFFSET_MS).toISOString().slice(0, 16)
+  return new Date(Date.parse(iso) + COLOMBO_OFFSET_MS)
+    .toISOString()
+    .slice(0, 16)
 }
 
 /** The reverse of toLocalInput. Sri Lanka has no daylight saving time. */

@@ -3,40 +3,19 @@
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Clock, Loader2 } from "lucide-react"
+import { Clock, Headphones, Loader2 } from "lucide-react"
 
 import { formatDateTime, plural } from "@/lib/assessments/format"
 import type { QuizIntro } from "@/lib/assessments/server"
-import type { Answers, AttemptSession } from "@/lib/assessments/types"
+import type { Answers, AttemptSession, Question } from "@/lib/assessments/types"
+import ClipPlayer from "./clip-player"
+import { request } from "./request"
 
 const AUTOSAVE_DELAY_MS = 800
 const DAY_MS = 24 * 60 * 60 * 1000
 
 const primaryButton =
   "inline-flex items-center justify-center gap-2 rounded-xl bg-slate-800 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-slate-700 disabled:opacity-50"
-
-class RequestError extends Error {}
-
-async function request<T>(url: string, method: string, body?: unknown) {
-  let res: Response
-  try {
-    res = await fetch(url, {
-      method,
-      headers: { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    })
-  } catch {
-    throw new RequestError("No connection. Check your internet and try again.")
-  }
-  const data = await res.json().catch(() => null)
-  if (res.status === 401)
-    throw new RequestError("You have been signed out. Please sign in again.")
-  if (!res.ok)
-    throw new RequestError(
-      data?.error ?? "Something went wrong. Please try again."
-    )
-  return data as T
-}
 
 export default function QuizView({ quiz }: { quiz: QuizIntro }) {
   // endsAt is on this device's clock, set from the server's time remaining
@@ -103,6 +82,12 @@ export default function QuizView({ quiz }: { quiz: QuizIntro }) {
         <div className="mt-6">
           {canStart ? (
             <>
+              {quiz.type === "listening" && (
+                <p className="mb-4 flex items-start gap-2 text-sm text-slate-600">
+                  <Headphones className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  This quiz has audio. Turn your sound on or use headphones.
+                </p>
+              )}
               {quiz.timeLimitMin && !quiz.inProgress && (
                 <p className="mb-4 text-sm text-slate-600">
                   The clock starts when you press Start, and keeps running if
@@ -199,7 +184,7 @@ function Attempt({
   session: AttemptSession & { endsAt: number | null }
 }) {
   const router = useRouter()
-  const { submissionId, questions, endsAt } = session
+  const { submissionId, clips, questions, endsAt } = session
   const [answers, setAnswers] = useState<Answers>(session.answers)
   const [saveState, setSaveState] = useState<SaveState>("saved")
   const [confirming, setConfirming] = useState(false)
@@ -273,6 +258,68 @@ function Attempt({
     return () => window.removeEventListener("beforeunload", warn)
   }, [saveState, submitting])
 
+  function renderQuestion(q: Question) {
+    const number = questions.indexOf(q) + 1
+    return (
+      <li
+        key={q.id}
+        className="rounded-2xl border border-slate-200 bg-white p-6"
+      >
+        <fieldset disabled={submitting}>
+          <legend className="float-left w-full">
+            <span className="flex items-baseline justify-between gap-4 text-xs text-slate-500">
+              <span>Question {number}</span>
+              <span>{plural(q.points, "point")}</span>
+            </span>
+            <span className="mt-2 block font-medium whitespace-pre-line text-slate-900">
+              {q.prompt}
+            </span>
+          </legend>
+          <div className="clear-both pt-4">
+            {q.kind === "mcq" ? (
+              <div className="space-y-2">
+                {q.options.map((o) => (
+                  <label
+                    key={o.id}
+                    className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-700 transition-colors hover:bg-slate-50 has-checked:border-slate-800 has-checked:bg-slate-50 has-checked:text-slate-900"
+                  >
+                    <input
+                      type="radio"
+                      name={q.id}
+                      value={o.id}
+                      checked={answers[q.id] === o.id}
+                      onChange={() => change(q.id, o.id)}
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-slate-800"
+                    />
+                    {o.text}
+                  </label>
+                ))}
+              </div>
+            ) : (
+              <input
+                type="text"
+                aria-label={`Your answer to question ${number}`}
+                placeholder="Type your answer"
+                value={answers[q.id] ?? ""}
+                maxLength={300}
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                onChange={(e) => change(q.id, e.target.value)}
+                // Enter would hand in the whole quiz by accident
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.preventDefault()
+                }}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-base text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-400 focus:ring-2 focus:ring-slate-100"
+              />
+            )}
+          </div>
+        </fieldset>
+      </li>
+    )
+  }
+
   const unanswered = questions.filter((q) => !answers[q.id]?.trim()).length
 
   return (
@@ -302,66 +349,34 @@ function Attempt({
           else void submit()
         }}
       >
-        <ol className="space-y-5">
-          {questions.map((q, i) => (
-            <li
-              key={q.id}
-              className="rounded-2xl border border-slate-200 bg-white p-6"
-            >
-              <fieldset disabled={submitting}>
-                <legend className="float-left w-full">
-                  <span className="flex items-baseline justify-between gap-4 text-xs text-slate-500">
-                    <span>Question {i + 1}</span>
-                    <span>{plural(q.points, "point")}</span>
-                  </span>
-                  <span className="mt-2 block font-medium whitespace-pre-line text-slate-900">
-                    {q.prompt}
-                  </span>
-                </legend>
-                <div className="clear-both pt-4">
-                  {q.kind === "mcq" ? (
-                    <div className="space-y-2">
-                      {q.options.map((o) => (
-                        <label
-                          key={o.id}
-                          className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-700 transition-colors hover:bg-slate-50 has-checked:border-slate-800 has-checked:bg-slate-50 has-checked:text-slate-900"
-                        >
-                          <input
-                            type="radio"
-                            name={q.id}
-                            value={o.id}
-                            checked={answers[q.id] === o.id}
-                            onChange={() => change(q.id, o.id)}
-                            className="mt-0.5 h-4 w-4 shrink-0 accent-slate-800"
-                          />
-                          {o.text}
-                        </label>
-                      ))}
-                    </div>
-                  ) : (
-                    <input
-                      type="text"
-                      aria-label={`Your answer to question ${i + 1}`}
-                      placeholder="Type your answer"
-                      value={answers[q.id] ?? ""}
-                      maxLength={300}
-                      autoComplete="off"
-                      autoCorrect="off"
-                      autoCapitalize="off"
-                      spellCheck={false}
-                      onChange={(e) => change(q.id, e.target.value)}
-                      // Enter would hand in the whole quiz by accident
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") e.preventDefault()
-                      }}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-base text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-400 focus:ring-2 focus:ring-slate-100"
-                    />
-                  )}
+        {clips.length === 0 ? (
+          <ol className="space-y-5">{questions.map(renderQuestion)}</ol>
+        ) : (
+          <div className="space-y-10">
+            {clips.map((clip) => (
+              <section key={clip.id} aria-labelledby={`clip-${clip.id}`}>
+                <div className="rounded-2xl border border-slate-200 bg-white p-6">
+                  <h2
+                    id={`clip-${clip.id}`}
+                    className="mb-4 font-bold text-slate-900"
+                  >
+                    {clip.title}
+                  </h2>
+                  <ClipPlayer
+                    submissionId={submissionId}
+                    clip={clip}
+                    disabled={submitting}
+                  />
                 </div>
-              </fieldset>
-            </li>
-          ))}
-        </ol>
+                <ol className="mt-5 space-y-5">
+                  {questions
+                    .filter((q) => q.clipId === clip.id)
+                    .map(renderQuestion)}
+                </ol>
+              </section>
+            ))}
+          </div>
+        )}
 
         <div className="mt-6">
           {confirming && (

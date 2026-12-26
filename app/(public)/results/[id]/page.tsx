@@ -3,7 +3,8 @@ import { notFound, redirect } from "next/navigation"
 import { Check, ChevronLeft, X } from "lucide-react"
 
 import { formatDateTime, plural } from "@/lib/assessments/format"
-import { AssessmentError, getResult } from "@/lib/assessments/server"
+import { AssessmentError } from "@/lib/assessments/error"
+import { getResult } from "@/lib/assessments/server"
 import { getCurrentUser } from "@/lib/firebase/session"
 
 export const dynamic = "force-dynamic"
