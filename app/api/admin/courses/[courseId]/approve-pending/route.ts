@@ -1,11 +1,16 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { FieldValue } from "firebase-admin/firestore"
 import { adminDb } from "@/lib/firebase/admin"
+import { getTeacher } from "@/lib/firebase/session"
 
 export async function POST(
   _req: NextRequest,
   { params }: { params: Promise<{ courseId: string }> }
 ) {
+  if (!(await getTeacher())) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+  }
+
   const { courseId } = await params
 
   const snap = await adminDb

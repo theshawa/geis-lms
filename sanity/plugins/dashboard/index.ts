@@ -1,6 +1,7 @@
 import { DashboardIcon } from "@sanity/icons"
 import { definePlugin } from "sanity"
 
+import { withTeacherGate } from "../teacher-gate"
 import { DashboardTool } from "./DashboardTool"
 
 export const dashboardPlugin = definePlugin({
@@ -10,7 +11,7 @@ export const dashboardPlugin = definePlugin({
       name: "dashboard",
       title: "Dashboard",
       icon: DashboardIcon,
-      component: DashboardTool,
+      component: withTeacherGate(DashboardTool),
     },
   ],
 })

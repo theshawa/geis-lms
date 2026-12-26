@@ -11,7 +11,8 @@
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "tsc --noEmit",
     "generate-sanity-types": "npx sanity@latest schema extract --path=./sanity/extract.json && npx sanity@latest typegen generate",
-    "seed": "tsx --env-file=.env.local scripts/seed.ts"
+    "seed": "tsx --env-file=.env.local scripts/seed.ts",
+    "set-teacher": "tsx --env-file=.env.local scripts/set-teacher.ts"
   },
   "dependencies": {
     "@sanity/icons": "^3.7.4",

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { Timestamp } from "firebase-admin/firestore"
 import { adminDb } from "@/lib/firebase/admin"
+import { getTeacher } from "@/lib/firebase/session"
 
 function toISO(value: unknown): string | null {
   if (value instanceof Timestamp) return value.toDate().toISOString()
@@ -9,6 +10,10 @@ function toISO(value: unknown): string | null {
 }
 
 export async function GET() {
+  if (!(await getTeacher())) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+  }
+
   const [usersSnap, enrollmentsSnap] = await Promise.all([
     adminDb.collection("users").orderBy("createdAt", "desc").get(),
     adminDb.collection("enrollments").get(),

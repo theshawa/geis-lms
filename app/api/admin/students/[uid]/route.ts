@@ -1,10 +1,15 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { adminDb } from "@/lib/firebase/admin"
+import { getTeacher } from "@/lib/firebase/session"
 
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ uid: string }> }
 ) {
+  if (!(await getTeacher())) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+  }
+
   const { uid } = await params
   const { action } = await req.json()
 
@@ -26,6 +31,10 @@ export async function DELETE(
   _req: NextRequest,
   { params }: { params: Promise<{ uid: string }> }
 ) {
+  if (!(await getTeacher())) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+  }
+
   const { uid } = await params
   const ref = adminDb.collection("users").doc(uid)
   const snap = await ref.get()

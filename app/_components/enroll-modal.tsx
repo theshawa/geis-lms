@@ -30,6 +30,8 @@ export default function EnrollModal({ course, isOpen, onClose }: Props) {
   const [agreed, setAgreed] = useState(false)
   const [loading, setLoading] = useState(false)
   const [success, setSuccess] = useState(false)
+  // From the server, in case the course changed after this page loaded
+  const [isActive, setIsActive] = useState(false)
   const [error, setError] = useState("")
 
   useEffect(() => {
@@ -68,13 +70,8 @@ export default function EnrollModal({ course, isOpen, onClose }: Props) {
       const res = await fetch("/api/enroll", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          courseId: course._id,
-          courseSlug: course.slug,
-          courseTitle: course.title,
-          isFree: course.isFree,
-          enrollmentPeriod: course.enrollmentPeriod ?? null,
-        }),
+        // The server looks up price and access period itself
+        body: JSON.stringify({ courseId: course._id }),
       })
       if (!res.ok) {
         const data = await res.json()
@@ -90,6 +87,8 @@ export default function EnrollModal({ course, isOpen, onClose }: Props) {
         )
         return
       }
+      const { status } = await res.json()
+      setIsActive(status === "active")
       setSuccess(true)
     } catch {
       setError("Something went wrong. Please try again.")
@@ -124,10 +123,10 @@ export default function EnrollModal({ course, isOpen, onClose }: Props) {
                 <CheckCircle className="h-7 w-7 text-green-600" />
               </div>
               <h2 className="text-lg font-bold text-slate-900">
-                {course.isFree ? "You're enrolled!" : "Request submitted!"}
+                {isActive ? "You're enrolled!" : "Request submitted!"}
               </h2>
               <p className="mt-2 text-sm text-slate-500">
-                {course.isFree
+                {isActive
                   ? "Your enrollment is active. Welcome to the course!"
                   : "Your request has been received. The instructor will review it and let you know."}
               </p>

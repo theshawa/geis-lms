@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { FieldValue, Timestamp } from "firebase-admin/firestore"
 import { adminDb } from "@/lib/firebase/admin"
+import { getTeacher } from "@/lib/firebase/session"
 
 function serialize(value: unknown): unknown {
   if (value instanceof Timestamp) return value.toDate().toISOString()
@@ -14,6 +15,10 @@ function serialize(value: unknown): unknown {
 }
 
 export async function GET() {
+  if (!(await getTeacher())) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+  }
+
   const snap = await adminDb
     .collection("enrollments")
     .orderBy("requestedAt", "desc")
@@ -35,6 +40,10 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  if (!(await getTeacher())) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+  }
+
   const {
     studentId, courseId, courseSlug, courseTitle,
     isFree, enrollmentPeriod, status,

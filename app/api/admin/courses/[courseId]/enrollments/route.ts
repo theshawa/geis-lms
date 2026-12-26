@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { adminDb } from "@/lib/firebase/admin"
+import { getTeacher } from "@/lib/firebase/session"
 
 // DELETE /api/admin/courses/[courseId]/enrollments
 // Deletes all Firestore enrollment documents for the given course.
@@ -7,6 +8,10 @@ export async function DELETE(
   _req: NextRequest,
   { params }: { params: Promise<{ courseId: string }> }
 ) {
+  if (!(await getTeacher())) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+  }
+
   const { courseId } = await params
 
   const snap = await adminDb
@@ -36,6 +41,10 @@ export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ courseId: string }> }
 ) {
+  if (!(await getTeacher())) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+  }
+
   const { courseId } = await params
 
   const snap = await adminDb

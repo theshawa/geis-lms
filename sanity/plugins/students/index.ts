@@ -1,6 +1,7 @@
 import { UsersIcon } from "@sanity/icons"
 import { definePlugin } from "sanity"
 
+import { withTeacherGate } from "../teacher-gate"
 import { StudentsTool } from "./StudentsTool"
 
 export const studentsPlugin = definePlugin({
@@ -10,7 +11,7 @@ export const studentsPlugin = definePlugin({
       name: "students",
       title: "Students",
       icon: UsersIcon,
-      component: StudentsTool,
+      component: withTeacherGate(StudentsTool),
     },
   ],
 })

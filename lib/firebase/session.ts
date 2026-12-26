@@ -35,6 +35,13 @@ export const getCurrentUser = cache(async () => {
   }
 })
 
+// For API routes: the signed-in user if they hold the `teacher` custom claim
+// (granted with `npm run set-teacher`), otherwise null.
+export async function getTeacher() {
+  const user = await getCurrentUser()
+  return user?.teacher === true ? user : null
+}
+
 export async function requireUser(redirectTo = "/") {
   const user = await getCurrentUser()
   if (!user) redirect(redirectTo)

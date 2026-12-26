@@ -78,5 +78,5 @@ export async function DELETE() {
 // Lets the client find out if this device has been replaced by a newer login
 export async function GET() {
   const user = await getCurrentUser()
-  return NextResponse.json({ active: !!user })
+  return NextResponse.json({ active: !!user, teacher: user?.teacher === true })
 }

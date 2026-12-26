@@ -74,6 +74,10 @@ const materialMembers = [
 
 // ── Course schema ──────────────────────────────────────────────────────────
 
+// Without a teacher session the enrollment check can't run, so block the change
+const TEACHER_SIGN_IN_REQUIRED =
+  "Cannot check enrollments: sign in to the website as a teacher (/login), then reload the Studio."
+
 export const courseSchemaType = defineType({
   name: "course",
   title: "Course",
@@ -168,6 +172,7 @@ export const courseSchemaType = defineType({
           if (!published || !published.isPublished) return true
 
           const res = await fetch(`/api/admin/courses/${publishedId}/enrollment-check`)
+          if (res.status === 403) return TEACHER_SIGN_IN_REQUIRED
           if (!res.ok) return true
 
           const data = await res.json() as { activeCount: number }
@@ -318,6 +323,7 @@ export const courseSchemaType = defineType({
           if (publishedValue === (currentValue ?? false)) return true
 
           const res = await fetch(`/api/admin/courses/${publishedId}/enrollment-check`)
+          if (res.status === 403) return TEACHER_SIGN_IN_REQUIRED
           if (!res.ok) return true
 
           const data = await res.json() as { activeCount: number }

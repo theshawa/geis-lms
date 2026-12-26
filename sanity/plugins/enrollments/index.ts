@@ -1,6 +1,7 @@
 import { ThListIcon } from "@sanity/icons"
 import { definePlugin } from "sanity"
 
+import { withTeacherGate } from "../teacher-gate"
 import { EnrollmentsTool } from "./EnrollmentsTool"
 
 export const enrollmentsPlugin = definePlugin({
@@ -10,7 +11,7 @@ export const enrollmentsPlugin = definePlugin({
       name: "enrollments",
       title: "Enrollments",
       icon: ThListIcon,
-      component: EnrollmentsTool,
+      component: withTeacherGate(EnrollmentsTool),
     },
   ],
 })

@@ -1,18 +1,43 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { FieldValue } from "firebase-admin/firestore"
+import { groq } from "next-sanity"
 import { adminDb } from "@/lib/firebase/admin"
 import { getCurrentUser } from "@/lib/firebase/session"
+import { client } from "@/sanity/lib/client"
+
+const enrollCourseQuery = groq`
+  *[_type == "course" && _id == $id && isPublished == true][0]{
+    title,
+    "slug": slug.current,
+    isFree,
+    enrollmentPeriod
+  }
+`
 
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser()
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   const uid = user.uid
 
-  const { courseId, courseSlug, courseTitle, isFree, enrollmentPeriod } = await req.json()
-
-  if (!courseId || !courseSlug || !courseTitle) {
+  const body = await req.json().catch(() => null)
+  const courseId: unknown = body?.courseId
+  if (typeof courseId !== "string" || !courseId) {
     return NextResponse.json({ error: "Missing course data" }, { status: 400 })
   }
+
+  // Only the course ID comes from the browser. Price and access period are read
+  // from Sanity, bypassing the CDN so a recent free/paid change is respected.
+  const course = await client.withConfig({ useCdn: false }).fetch<{
+    title?: string
+    slug?: string
+    isFree?: boolean
+    enrollmentPeriod?: number
+  } | null>(enrollCourseQuery, { id: courseId })
+  if (!course) {
+    return NextResponse.json({ error: "Course not found" }, { status: 404 })
+  }
+  const isFree = course.isFree === true
+  const enrollmentPeriod = course.enrollmentPeriod ?? null
 
   // Check for an existing enrollment
   const existing = await adminDb
@@ -42,10 +67,10 @@ export async function POST(req: NextRequest) {
   const enrollment: Record<string, unknown> = {
     studentId: uid,
     courseId,
-    courseSlug,
-    courseTitle,
-    isFree: !!isFree,
-    enrollmentPeriod: enrollmentPeriod ?? null,
+    courseSlug: course.slug ?? "",
+    courseTitle: course.title ?? "",
+    isFree,
+    enrollmentPeriod,
     studentName: profile.fullName ?? "",
     studentPhone: profile.phone ?? "",
     studentAddress: profile.address ?? "",
@@ -58,10 +83,10 @@ export async function POST(req: NextRequest) {
   // Free courses: calculate expiry immediately
   if (isFree && enrollmentPeriod) {
     const exp = new Date()
-    exp.setMonth(exp.getMonth() + (enrollmentPeriod as number))
+    exp.setMonth(exp.getMonth() + enrollmentPeriod)
     enrollment.expiresAt = exp.toISOString()
   }
 
   await adminDb.collection("enrollments").add(enrollment)
-  return NextResponse.json({ success: true })
+  return NextResponse.json({ success: true, status: enrollment.status })
 }

@@ -41,18 +41,23 @@ export function CourseDeleteAction(props: DocumentActionProps) {
   const publishedId = id.replace(/^drafts\./, "")
 
   const [enrollmentTotal, setEnrollmentTotal] = useState<number | null>(null)
+  const [checkFailed, setCheckFailed]         = useState(false)
   const [confirming, setConfirming]           = useState(false)
   const [deleting, setDeleting]               = useState(false)
 
   useEffect(() => {
     let cancelled = false
     fetch(`/api/admin/courses/${publishedId}/enrollments`)
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error()
+        return r.json()
+      })
       .then((data: { total: number }) => {
         if (!cancelled) setEnrollmentTotal(data.total ?? 0)
       })
       .catch(() => {
-        if (!cancelled) setEnrollmentTotal(0)
+        // Unknown is not zero: deleting now could orphan enrollment records
+        if (!cancelled) setCheckFailed(true)
       })
     return () => { cancelled = true }
   }, [publishedId])
@@ -68,8 +73,12 @@ export function CourseDeleteAction(props: DocumentActionProps) {
     label: deleting ? "Deleting…" : "Delete",
     tone: "critical" as const,
     icon: TrashIcon,
-    disabled: loading || deleting,
-    title: loading ? "Checking enrollments…" : undefined,
+    disabled: loading || checkFailed || deleting,
+    title: checkFailed
+      ? "Could not check enrollments. Sign in to the website as a teacher (/login), then reload the Studio."
+      : loading
+        ? "Checking enrollments…"
+        : undefined,
     dialog: confirming
       ? {
           type: "confirm" as const,
@@ -86,10 +95,15 @@ export function CourseDeleteAction(props: DocumentActionProps) {
             try {
               // Delete all Firestore enrollments for this course first
               if (enrollmentTotal && enrollmentTotal > 0) {
-                await fetch(`/api/admin/courses/${publishedId}/enrollments`, { method: "DELETE" })
+                const res = await fetch(`/api/admin/courses/${publishedId}/enrollments`, { method: "DELETE" })
+                if (!res.ok) throw new Error()
               }
             } catch {
-              // Don't block course deletion if enrollment cleanup fails
+              // Keep the course if its enrollments could not be removed
+              setDeleting(false)
+              setCheckFailed(true)
+              onComplete()
+              return
             }
             deleteOp.execute()
             onComplete()
